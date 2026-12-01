@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The in-process integration teardown a fake jinni performs: prune dead include links, remove the
-bespok3d include lines, and prune the bespok3d config dir. Mirrors the jinni's integration facet in
-plain stdlib (the daemon test suite cannot import the jinni runtime). The fake's verb methods
-delegate here.
+bespok3d include lines, and prune or remove the bespok3d config dir. Mirrors the jinni's
+integration facet in plain stdlib (the daemon test suite cannot import the jinni runtime); the fake
+klipper jinni takes these verbs from `FakeIntegrationVerbs` at the end.
 """
+import shutil
 from pathlib import Path
 
 
@@ -69,3 +70,42 @@ def prune_config_dir(bespok3d_klipper: str) -> None:
     config_dir = Path(bespok3d_klipper).parent
     if config_dir.name == "bespok3d":
         _prune_tree(config_dir)
+
+
+def remove_config_dir(bespok3d_klipper: str) -> None:
+    config_dir = Path(bespok3d_klipper).parent
+    if config_dir.name == "bespok3d" and config_dir.is_dir():
+        shutil.rmtree(config_dir)
+
+
+class FakeIntegrationVerbs:
+    """The integration verbs of a fake klipper jinni, wired to the functions above from the
+    jinni's own paths, as a real device jinni answers them. Kept beside what they call so the fake
+    jinni's file stays the contract surface alone."""
+
+    def paths(self) -> dict[str, str]:
+        raise NotImplementedError
+
+    def prune_dead_config_links(self) -> list[str]:
+        paths = self.paths()
+        return prune_dead_links(
+            [paths[key] for key in ("BESPOK3D_KLIPPER", "BESPOK3D_MOONRAKER") if paths.get(key)]
+        )
+
+    def remove_bespok3d_includes(self) -> None:
+        paths = self.paths()
+        remove_includes(paths["PRINTER_CFG"], paths["MOONRAKER_CFG"])
+
+    def restore_bespok3d_includes(self) -> None:
+        paths = self.paths()
+        restore_includes(paths["PRINTER_CFG"], paths["MOONRAKER_CFG"])
+
+    def prune_bespok3d_config_dir(self) -> None:
+        prune_config_dir(self.paths()["BESPOK3D_KLIPPER"])
+
+    def remove_bespok3d_config_dir(self) -> None:
+        remove_config_dir(self.paths()["BESPOK3D_KLIPPER"])
+
+    def bespok3d_include_status(self) -> dict[str, bool]:
+        paths = self.paths()
+        return include_status(paths["PRINTER_CFG"], paths["MOONRAKER_CFG"])

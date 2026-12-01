@@ -74,7 +74,7 @@ async def test_status_returns_ok(client: httpx.AsyncClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["ok"] is True
-    assert body["version"] == "0.15.0-pre"
+    assert body["version"] == "0.16.0-pre"
 
 
 async def test_status_reports_the_persisted_printer_uuid(
@@ -265,7 +265,7 @@ async def test_teardown_returns_ok(
     client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(jinni_client.dispatch, "get_jinni", _MockAdapter)
-    monkeypatch.setattr(packages, "teardown", _noop_vars)
+    monkeypatch.setattr(packages, "teardown", lambda paths, remove_data: None)
     response = await client.post("/teardown")
     assert response.status_code == 200
     assert response.json()["ok"] is True
