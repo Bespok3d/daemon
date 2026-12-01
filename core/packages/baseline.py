@@ -13,31 +13,40 @@ is left as-is, and a file that is neither is also left untouched for the normal 
 with an actual-file reject, so a plugin author still sees why their patch did not fit.
 """
 
-import tempfile
+from functools import partial, reduce
 from pathlib import Path
 
 from .. import jinni_client
-from .patch_tool import fragment_applies
+from .patch_tool import fragment_outcome
 
 STOCK_COPIES_DIR = "patches_orig"
 # The scratch copy the fragments are built on, kept beside the original it was copied from.
 WORK_COPY_SUFFIX = ".b3work"
 
 
+def unix_line_text(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def unix_line_bytes(text: str) -> bytes:
-    return text.encode().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    return unix_line_text(text).encode()
 
 
 def _probe(source_text: str, fragment_paths: list[Path], reverse: bool) -> str | None:
-    """Run every fragment over a throwaway copy of the source and return the result only if all of
-    them applied cleanly, else None. Reversing un-applies in reverse order, so a patched file lands
-    back on its original."""
+    """Run every fragment over the source and return the result only if all of them applied
+    cleanly, else None. Reversing un-applies in reverse order, so a patched file lands back on its
+    original."""
     ordered = list(reversed(fragment_paths)) if reverse else fragment_paths
-    with tempfile.TemporaryDirectory() as scratch_dir:
-        work_path = Path(scratch_dir) / "baseline-probe"
-        work_path.write_bytes(unix_line_bytes(source_text))
-        applied = all(fragment_applies(work_path, patch_file, reverse) for patch_file in ordered)
-        return work_path.read_text(errors="replace") if applied else None
+    unprobed_text: str | None = unix_line_text(source_text)
+    return reduce(partial(_after_fragment, reverse=reverse), ordered, unprobed_text)
+
+
+def _after_fragment(probed_text: str | None, patch_file: Path, reverse: bool) -> str | None:
+    """The text with one more fragment on it, or None once any fragment has not applied."""
+    if probed_text is None:
+        return None
+    outcome = fragment_outcome(probed_text, patch_file, reverse)
+    return outcome.text if outcome.applied else None
 
 
 def is_stock(source_text: str, fragment_paths: list[Path]) -> bool:

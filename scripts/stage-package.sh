@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Lay the daemon out as a plugin source dir so b3-builder can pack, stamp and SIGN it exactly like
 # every other plugin ("b3 zero", ADR-0030). The daemon keeps its natural Python layout at the repo
-# root (version.py, daemon.py, api/, core/, protocol/, the autostart scripts), which is not the shape
+# root (version.py, daemon.py, api/, core/, protocol/, the autostart scripts, and the patch engine from
+# lib_bespok3d), which is not the shape
 # a packer reads, so this stages the DEPLOYABLE subset into the shape every plugin repo already
 # stores on disk: dist/package/bespok3d-daemon/{manifest.json, files/, doc/}.
 #
@@ -49,6 +50,14 @@ for tree in api core protocol; do
         cp -p "$REPO_DIR/$rel" "$files_root/$rel"
       done
 done
+
+# The patch engine lives in the shared library; the daemon finds it at lib_bespok3d/python beside
+# its own modules (core/shared_library.py), so it ships at that path.
+( cd "$REPO_DIR" && find lib_bespok3d/python/bespok3d_patch -type f -name '*.py' ! -path '*/__pycache__/*' ) \
+  | while read -r rel; do
+      mkdir -p "$files_root/$(dirname "$rel")"
+      cp -p "$REPO_DIR/$rel" "$files_root/$rel"
+    done
 
 # Ship only the user-facing docs to the printer; the contributor docs (architecture, engineering-rules)
 # stay in doc/ and are not staged.

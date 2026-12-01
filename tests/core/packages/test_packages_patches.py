@@ -5,7 +5,9 @@ home in core.packages.patches. These guard the diagnostics that make a failed pa
 restore that teardown relies on."""
 from pathlib import Path
 
-from core.packages import baseline, patch_reversion, patches
+from bespok3d_patch import StrictOutcome
+
+from core.packages import baseline, patch_refusal, patch_reversion, patches
 
 STOCK = "alpha\nbeta\ngamma\ndelta\nepsilon\n"
 PATCHED = "alpha\nbeta2\ngamma\ndelta2\nepsilon\n"
@@ -52,28 +54,28 @@ def test_actual_context_returns_numbered_window(tmp_path: Path) -> None:
     target.write_text("".join(f"line{n}\n" for n in range(1, 11)))
     patch_file = tmp_path / "p.patch"
     patch_file.write_text("@@ -3,2 +3,2 @@\n")
-    context = patches._actual_context(target, patch_file)
+    context = patch_refusal.actual_context(target, patch_file)
     assert "actual file" in context
     assert "line3" in context
 
 
 def test_actual_context_empty_when_target_missing(tmp_path: Path) -> None:
-    assert patches._actual_context(tmp_path / "absent", tmp_path / "p.patch") == ""
+    assert patch_refusal.actual_context(tmp_path / "absent", tmp_path / "p.patch") == ""
 
 
-def test_collect_rej_reads_and_removes_reject_file(tmp_path: Path) -> None:
-    work = tmp_path / "src.py.b3work"
-    work.write_text("working copy\n")
-    rej = tmp_path / "src.py.b3work.rej"
-    rej.write_text("hunk #1 FAILED\n")
-    collected = patches._collect_rej(work)
-    assert "rejected hunks" in collected
-    assert "hunk #1 FAILED" in collected
-    assert not rej.exists()
+def test_a_refused_fragment_names_each_failed_hunk_and_shows_it(tmp_path: Path) -> None:
+    patch_file = tmp_path / "01-mod.patch"
+    patch_file.write_text(BETA_FRAGMENT + "@@ -9,1 +9,1 @@\n-missing\n+MISSING\n")
+    refusal = patch_refusal.refusal(patch_file, StrictOutcome(STOCK, failed_hunks=(2,)))
+    assert refusal.startswith("hunk #2 FAILED\n")
+    assert "--- rejected hunks ---" in refusal
+    assert "-missing\n+MISSING" in refusal
+    assert "+beta2" not in refusal
 
 
-def test_collect_rej_empty_when_no_reject(tmp_path: Path) -> None:
-    assert patches._collect_rej(tmp_path / "src.py.b3work") == ""
+def test_a_fragment_that_is_no_diff_says_so(tmp_path: Path) -> None:
+    refusal = patch_refusal.refusal(tmp_path / "p.patch", StrictOutcome(STOCK, malformed="no hunk"))
+    assert refusal == "the patch cannot be applied: no hunk"
 
 
 def test_restore_original_files_copies_backup_over_target(tmp_path: Path) -> None:

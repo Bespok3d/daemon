@@ -39,3 +39,11 @@ def test_no_wheels_are_staged_by_hand_because_the_bake_owns_that_payload() -> No
     package = staged_package_dir()
 
     assert not (package / "files" / "wheels").exists()
+
+
+def test_the_patch_engine_ships_where_the_daemon_looks_for_it() -> None:
+    package = staged_package_dir()
+    engine = package / "files" / "lib_bespok3d" / "python" / "bespok3d_patch"
+
+    assert (engine / "__init__.py").is_file(), "the daemon cannot apply a patch without its engine"
+    assert (engine / "strict.py").is_file()
