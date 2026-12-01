@@ -42,11 +42,18 @@ def _use(jinni: object, monkeypatch: MP) -> None:
     monkeypatch.setattr(jinni_client.dispatch, "get_jinni", lambda: jinni)
 
 
-def _route_refusing_with(error_text: str, monkeypatch: MP) -> None:
-    def refusing_route(verb: str, args: list[str]) -> None:
-        raise protocol.ProtocolError(error_text)
+class _RefusingRoute:
+    """A socket route whose jinni answers every verb with the same error text."""
 
-    monkeypatch.setattr(services, "route", refusing_route)
+    def __init__(self, error_text: str) -> None:
+        self.error_text = error_text
+
+    def __call__(self, verb: str, args: list[str]) -> None:
+        raise protocol.ProtocolError(self.error_text)
+
+
+def _route_refusing_with(error_text: str, monkeypatch: MP) -> None:
+    monkeypatch.setattr(services, "route", _RefusingRoute(error_text))
 
 
 def test_an_old_jinni_in_process_gets_the_sysv_boot_paths(monkeypatch: MP) -> None:

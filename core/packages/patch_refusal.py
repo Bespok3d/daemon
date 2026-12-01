@@ -12,14 +12,15 @@ HUNK_START = re.compile(r"^@@", re.MULTILINE)
 
 
 def actual_context(target: Path, patch_file: Path, crlf_was_stripped: bool = False) -> str:
-    if not target.exists():
+    try:
+        fragment_text = patch_file.read_text(errors="replace")
+        lines = target.read_text(errors="replace").splitlines()
+    except OSError:
         return ""
-    text = patch_file.read_text(errors="replace")
-    match = re.search(r"@@ -(\d+)", text)
+    match = re.search(r"@@ -(\d+)", fragment_text)
     if not match:
         return ""
     start_line = int(match.group(1))
-    lines = target.read_text(errors="replace").splitlines()
     window_start = max(0, start_line - 6)
     window_end = min(len(lines), start_line + 20)
     numbered = "\n".join(

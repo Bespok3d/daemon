@@ -7,7 +7,7 @@ import core
 from core.shared_library import SHARED_PYTHON_DIR, ensure_shared_packages_importable
 
 DAEMON_ROOT = Path(core.__file__).resolve().parents[1]
-SHARED_PACKAGES_THE_DAEMON_IMPORTS = ("bespok3d_contract", "bespok3d_patch")
+SHARED_PACKAGES_THE_DAEMON_IMPORTS = ("bespok3d_patch",)
 
 
 def test_importing_core_puts_the_shared_packages_on_the_path() -> None:

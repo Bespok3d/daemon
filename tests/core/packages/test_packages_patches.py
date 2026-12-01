@@ -63,6 +63,14 @@ def test_actual_context_empty_when_target_missing(tmp_path: Path) -> None:
     assert patch_refusal.actual_context(tmp_path / "absent", tmp_path / "p.patch") == ""
 
 
+def test_actual_context_empty_when_the_fragment_cannot_be_read(tmp_path: Path) -> None:
+    """An unreadable fragment is already refused with the reason; showing context must not crash
+    the install on top of it."""
+    target = tmp_path / "src.py"
+    target.write_text("line1\n")
+    assert patch_refusal.actual_context(target, tmp_path / "absent.patch") == ""
+
+
 def test_a_refused_fragment_names_each_failed_hunk_and_shows_it(tmp_path: Path) -> None:
     patch_file = tmp_path / "01-mod.patch"
     patch_file.write_text(BETA_FRAGMENT + "@@ -9,1 +9,1 @@\n-missing\n+MISSING\n")
