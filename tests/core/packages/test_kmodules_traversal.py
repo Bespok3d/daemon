@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A kmodule's `name` becomes the boot-loader script Bespok3d writes under the plugin's own init.d
-directory (`kmodule_script_name` renders `s05<name>`, joined into `plugin_dir/etc/init.d/<script>`
-by `write_init_script`). A plugin manifest is untrusted input (see `core/packages/plugin_dir.py`'s
+directory (the jinni names it `s05<name>` under `etc/init.d`, and `write_init_script` joins that
+to `plugin_dir`). A plugin manifest is untrusted input (see `core/packages/plugin_dir.py`'s
 own rule for plugin ids): a `name` carrying a path separator or a `..` segment must never let that
 write land outside the plugin's own directory, the same containment every other manifest-driven
 write in this repo enforces (`contained_plugin_dir`, `templates.py`, `placement.py`, `members.py`).

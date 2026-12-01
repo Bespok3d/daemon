@@ -15,7 +15,9 @@ def test_write_init_script_refuses_an_empty_script_name(tmp_path: Path) -> None:
     that resolves empty must be refused before any write, not silently accepted."""
     plugin_dir = tmp_path / "empty-name-plugin"
 
-    result = write_init_script(plugin_dir, "", lambda: "#!/bin/sh\necho boot\n")
+    nameless_placement = {"script": "", "source": "etc/init.d/"}
+
+    result = write_init_script(plugin_dir, nameless_placement, lambda: "#!/bin/sh\necho boot\n")
 
     init_scripts_dir = plugin_dir / "etc" / "init.d"
     assert result["ok"] is False
