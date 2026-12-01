@@ -10,9 +10,11 @@ up exactly as it was, with the extraction taken back off again.
 from pathlib import Path
 from typing import NoReturn
 
+from .. import jinni_client
 from .dependencies import installed_conflicts, unsatisfied_requirements
-from .errors import ConflictError, MissingSettingError, RequirementError
+from .errors import ConflictError, MissingSettingError, PlacementError, RequirementError
 from .extraction import discard_extraction
+from .placement_refusals import destination_holders, ui_module_refusal
 from .user_vars import refuse_missing_settings
 
 
@@ -36,6 +38,23 @@ def refuse_unmet_dependencies(
     missing = unsatisfied_requirements(plugin_root, plugin_id, manifest)
     if missing:
         refuse_and_discard(plugin_dir, RequirementError(plugin_id, missing))
+
+
+def refuse_unsafe_placements(
+    plugin_root: Path,
+    plugin_dir: Path,
+    plugin_id: str,
+    manifest: dict,
+) -> None:
+    """A plugin placing a file another plugin already placed, or a web interface module the
+    printer does not accept."""
+    holders = destination_holders(plugin_root, plugin_id, manifest, accepted=[])
+    if holders:
+        refuse_and_discard(plugin_dir, ConflictError(plugin_id, holders))
+
+    module_refusal = ui_module_refusal(plugin_id, manifest, jinni_client.capability_flags())
+    if module_refusal:
+        refuse_and_discard(plugin_dir, PlacementError(module_refusal))
 
 
 def refuse_unset_settings(plugin_dir: Path, manifest: dict, full_vars: dict[str, str]) -> None:

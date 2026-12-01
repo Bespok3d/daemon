@@ -15,7 +15,7 @@ class FakeGenericJinni(FakeKlipperJinni):
     id = "fake-generic"
 
     def placement_destination(self, destination_class: str, name: str) -> str:
-        if destination_class not in ("system-bin", "web-location"):
+        if destination_class not in ("system-bin", "web-location", "ui-module"):
             raise ValueError(f"unsupported destination class: {destination_class}")
         return fake_vocab.PLACEMENTS[destination_class].format(name=name)
 

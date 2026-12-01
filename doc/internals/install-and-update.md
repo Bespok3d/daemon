@@ -59,6 +59,8 @@ Today the set holds one name, `migrate-patch`.
 | A placed file's sha256 does not match the manifest | `IntegrityError` (`CHECKSUM_MISMATCH`) | `file_drift.py` | after extraction |
 | The package's Python dependencies were never baked into it | `ValueError` | `baked_deps.py` | after extraction |
 | The package conflicts with an installed plugin | `ConflictError` | `batch_refusals.py` (batch), `install_refusals.py` (single) | batch: before extraction |
+| The package places a file where an installed plugin, or one picked earlier in the same batch, already places one (same placement class and file name, on any variant) | `ConflictError` | `placement_refusals.py`, used by `batch_refusals.py` and `install_refusals.py` | batch: before extraction |
+| The package places a web interface module (`ui-module`) without the `ui-module` permission, on a printer whose adapter does not advertise `ui-modules`, or under a name other than `{plugin-id}.mjs` | `PlacementError` | `placement_refusals.py`, used by `batch_refusals.py` and `install_refusals.py` | batch: before extraction |
 | A service the package requires is provided by nothing installed and by no sibling in the batch | `RequirementError` | `batch_refusals.py`, `install_refusals.py` | batch: before extraction |
 | A setting the manifest marks required arrived with no value and has no default | `MissingSettingError` | `user_vars.py` | after extraction |
 | A person asks to uninstall or deactivate a plugin other installed plugins depend on | `DependentsError` | `uninstaller.py`, `deactivator.py`, `batch_uninstaller.py` | on request |

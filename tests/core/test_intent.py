@@ -99,6 +99,15 @@ def test_web_location_placement_targets_nginx_locations() -> None:
     ]
 
 
+def test_ui_module_placement_lands_flat_in_the_ui_modules_dir() -> None:
+    ops = intent.normalize_install(
+        {"place": [{"class": "ui-module", "src": "files/ui/u1-tools.mjs"}]}
+    )
+    assert ops["symlinks"] == [
+        {"from": "files/ui/u1-tools.mjs", "to": "$BESPOK3D/ui-modules/u1-tools.mjs"}
+    ]
+
+
 def test_autostart_service_wires_symlink_start_and_stop() -> None:
     ops = intent.normalize_install(
         {"service": [{"name": "remote-screen", "command": "/usr/bin/python3", "autostart": True}]}

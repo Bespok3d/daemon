@@ -12,21 +12,26 @@ plugin already on the printer, never in what the printer is willing to hold.
 from dataclasses import replace
 from pathlib import Path
 
+from .. import jinni_client
 from .batch_plan import BatchPlan, Spec
 from .dependencies import installed_conflicts, provided_services, unsatisfied_requirements
+from .placement_refusals import destination_holders, ui_module_refusal
 
 
 def _conflict_reason(plugin_root: Path, manifest: dict, accepted: list[dict]) -> str | None:
-    """The plugins this package cannot live beside: already on the printer, or picked earlier in the
-    same call and accepted. Picked earlier wins, exactly as it would if the user had applied them
-    in that order one at a time."""
+    """The plugins this package cannot live beside, because one of them excludes the other or both
+    place the same file: already on the printer, or picked earlier in the same call and accepted.
+    Picked earlier wins, exactly as it would if the user had applied them in that order one at a
+    time."""
     plugin_id = manifest["name"]
     declared = set(manifest.get("conflicts", []))
     within = {
         other["name"] for other in accepted
         if other["name"] in declared or plugin_id in other.get("conflicts", [])
     }
-    clashes = sorted(set(installed_conflicts(plugin_root, plugin_id, manifest)) | within)
+    same_destination = destination_holders(plugin_root, plugin_id, manifest, accepted)
+    excluded = installed_conflicts(plugin_root, plugin_id, manifest)
+    clashes = sorted({*excluded, *within, *same_destination})
 
     return f"Conflicts with installed plugin(s): {', '.join(clashes)}" if clashes else None
 
@@ -56,7 +61,7 @@ def _in_pick_order(specs: list[Spec], package_paths: list[Path]) -> list[Spec]:
 
 
 def refused_packages(
-    plugin_root: Path, specs: list[Spec], already_refused: dict[str, str],
+    plugin_root: Path, specs: list[Spec], already_refused: dict[str, str], printer_flags: set[str],
 ) -> dict[str, str]:
     """Which of the picked packages the printer will not accept, and the sentence the user is shown
     for each. Settled before anything is written, so a package that cannot work never gets unpacked;
@@ -73,6 +78,7 @@ def refused_packages(
         reason = (
             _conflict_reason(plugin_root, manifest, accepted)
             or _requirement_reason(plugin_root, manifest, specs)
+            or ui_module_refusal(manifest["name"], manifest, printer_flags)
         )
         if reason is None:
             accepted.append(manifest)
@@ -85,5 +91,7 @@ def settle_refusals(plugin_root: Path, plan: BatchPlan, package_paths: list[Path
     """The plan with every package the printer will not accept already marked refused, judged in
     the order the user picked them."""
     as_picked = _in_pick_order(plan.specs, package_paths)
+    printer_flags = jinni_client.capability_flags()
+    refused = refused_packages(plugin_root, as_picked, plan.refused, printer_flags)
 
-    return replace(plan, refused=refused_packages(plugin_root, as_picked, plan.refused))
+    return replace(plan, refused=refused)

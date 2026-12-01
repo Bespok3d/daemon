@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.16.0
+
+A plugin can now add a module to the printer's web interface. It must ask for the ui-module
+permission, the module must carry the plugin's own name, and the printer's adapter must say it can
+host one. Otherwise the printer refuses the plugin and tells you why.
+
+Two plugins that place a file of the same kind under the same name can no longer both be installed.
+The second one is refused before anything is written, and the app names the plugin already holding
+that file.
+Before, the second one took the first one's file, and removing either plugin removed it for both.
+
 ## 0.15.0
 
 The printer now tells the app the fingerprint of each installed plugin's package, so a plugin

@@ -19,7 +19,7 @@ def test_refused_packages_refuses_the_later_pick_of_a_conflicting_pair(tmp_path:
         (Path("display-beta.b3"), display_beta),
     ]
 
-    refused = refused_packages(tmp_path, picked_in_order, already_refused={})
+    refused = refused_packages(tmp_path, picked_in_order, already_refused={}, printer_flags=set())
 
     assert "display-alpha" not in refused
     assert "display-beta" in refused
