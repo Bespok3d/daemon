@@ -15,8 +15,32 @@ def test_write_init_script_refuses_an_empty_script_name(tmp_path: Path) -> None:
     that resolves empty must be refused before any write, not silently accepted."""
     plugin_dir = tmp_path / "empty-name-plugin"
 
-    result = write_init_script(plugin_dir, "", lambda: "#!/bin/sh\necho boot\n")
+    nameless_placement = {"script": "", "source": "etc/init.d/"}
+
+    result = write_init_script(plugin_dir, nameless_placement, lambda: "#!/bin/sh\necho boot\n")
 
     init_scripts_dir = plugin_dir / "etc" / "init.d"
     assert result["ok"] is False
     assert not init_scripts_dir.is_file()
+
+
+def test_write_init_script_refuses_a_jinni_path_that_leaves_the_plugin(tmp_path: Path) -> None:
+    """The jinni names the path too, and a boot script written outside the plugin would run as root
+    from wherever it landed."""
+    plugin_dir = tmp_path / "plugin"
+    escaping_placement = {"script": "s65zerotier", "source": "../../etc/init.d/s65zerotier"}
+
+    result = write_init_script(plugin_dir, escaping_placement, lambda: "#!/bin/sh\n")
+
+    assert result["ok"] is False
+    assert not (tmp_path.parent / "etc" / "init.d" / "s65zerotier").exists()
+
+
+def test_write_init_script_refuses_a_jinni_path_to_another_file(tmp_path: Path) -> None:
+    plugin_dir = tmp_path / "plugin"
+    other_file_placement = {"script": "s65zerotier", "source": "manifest.json"}
+
+    result = write_init_script(plugin_dir, other_file_placement, lambda: "#!/bin/sh\n")
+
+    assert result["ok"] is False
+    assert not (plugin_dir / "manifest.json").exists()

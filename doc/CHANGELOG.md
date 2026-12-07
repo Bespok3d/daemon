@@ -11,6 +11,12 @@ The second one is refused before anything is written, and the app names the plug
 that file.
 Before, the second one took the first one's file, and removing either plugin removed it for both.
 
+The printer now puts plugin changes on its own files itself, the same way on every machine, and no
+longer needs the `patch` program. The patched files stay byte for byte what they were.
+
+The printer now asks its adapter where plugin boot scripts go, so a printer that boots another way
+can say so. A printer with an older adapter keeps the boot script paths it always had.
+
 ## 0.15.0
 
 The printer now tells the app the fingerprint of each installed plugin's package, so a plugin

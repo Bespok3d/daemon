@@ -53,11 +53,6 @@ FORM_FEED_LINE_EVENED = (
 SYMMETRIC_SECOND_HUNK = "@@ -9,3 +9,3 @@\n six\n-seven\n+seven2\n eight\n"
 
 
-@pytest.fixture(autouse=True)
-def forget_the_patch_already_detected() -> None:
-    patch_tool.strictness_flags.cache_clear()
-
-
 def test_the_longer_context_side_is_trimmed_to_the_shorter() -> None:
     assert context_evened(NEAR_THE_END) == NEAR_THE_END_EVENED
 
@@ -88,13 +83,10 @@ def test_each_hunk_is_evened_on_its_own() -> None:
 
 
 def test_a_missing_fragment_does_not_apply(tmp_path: Path) -> None:
-    work_path = tmp_path / "mod.py"
-    work_path.write_text(STOCK)
+    outcome = patch_tool.fragment_outcome(STOCK, tmp_path / "gone.patch", reverse=False)
 
-    applied = patch_tool.fragment_applies(work_path, tmp_path / "gone.patch", reverse=False)
-
-    assert applied is False
-    assert work_path.read_text() == STOCK
+    assert outcome.applied is False
+    assert outcome.text == STOCK
 
 
 @pytest.mark.parametrize(("fragment_text", "grown_file", "patched_file"), [
@@ -104,10 +96,10 @@ def test_a_missing_fragment_does_not_apply(tmp_path: Path) -> None:
 def test_a_diff_near_one_end_fits_the_file_grown_at_that_end(
     tmp_path: Path, fragment_text: str, grown_file: str, patched_file: str,
 ) -> None:
-    work_path = tmp_path / "mod.py"
-    work_path.write_text(grown_file)
     fragment_path = tmp_path / "01-mod.patch"
     fragment_path.write_text(fragment_text)
 
-    assert patch_tool.fragment_applies(work_path, fragment_path, reverse=False) is True
-    assert work_path.read_text() == patched_file
+    outcome = patch_tool.fragment_outcome(grown_file, fragment_path, reverse=False)
+
+    assert outcome.applied is True
+    assert outcome.text == patched_file
