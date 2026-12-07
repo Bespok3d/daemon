@@ -4,6 +4,6 @@ pytest-timeout>=2.3
 hypothesis>=6.0
 mutmut>=2.4,<3
 ruff==0.16.1
-mypy>=1.10
+mypy>=2.4.1
 pyyaml>=6.0
 types-PyYAML>=6.0
