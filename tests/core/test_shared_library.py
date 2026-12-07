@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import importlib.util
 import sys
 from pathlib import Path
 
@@ -14,18 +15,18 @@ def test_importing_core_puts_the_shared_packages_on_the_path() -> None:
     assert str(SHARED_PYTHON_DIR) in sys.path
 
 
-def test_the_path_is_where_the_app_uploads_the_shared_packages() -> None:
+def test_the_path_is_where_the_staging_vendors_the_shared_packages() -> None:
     assert SHARED_PYTHON_DIR.relative_to(DAEMON_ROOT) == Path("lib_bespok3d/python")
 
 
-def test_the_checked_out_library_carries_every_package_the_daemon_imports() -> None:
+def test_the_installed_distribution_carries_every_package_the_daemon_imports() -> None:
     absent = [
         package
         for package in SHARED_PACKAGES_THE_DAEMON_IMPORTS
-        if not (SHARED_PYTHON_DIR / package / "__init__.py").is_file()
+        if importlib.util.find_spec(package) is None
     ]
 
-    assert absent == [], f"the lib_bespok3d checkout is older than the daemon: {absent}"
+    assert absent == [], f"bespok3d-contract is not installed in this venv: {absent}"
 
 
 def test_the_entry_is_added_once_however_often_it_is_asked_for() -> None:

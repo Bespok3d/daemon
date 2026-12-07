@@ -13,9 +13,11 @@ import json
 import subprocess
 from pathlib import Path
 
+import bespok3d_patch
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STAGING_SCRIPT = REPO_ROOT / "scripts" / "stage-package.sh"
-SHARED_ENGINE_SOURCE = REPO_ROOT / "lib_bespok3d" / "python" / "bespok3d_patch"
+SHARED_ENGINE_SOURCE = Path(bespok3d_patch.__file__).resolve().parent
 
 
 def staged_package_dir() -> Path:
