@@ -17,6 +17,12 @@ longer needs the `patch` program. The patched files stay byte for byte what they
 The printer now asks its adapter where plugin boot scripts go, so a printer that boots another way
 can say so. A printer with an older adapter keeps the boot script paths it always had.
 
+Removing Bespok3d can now take its settings and data with it, when you choose to: the printer then
+removes the whole Bespok3d config folder, plugin data and your own config files there included,
+after every plugin is gone. Without that choice nothing changes, and they stay. A printer whose
+jinni is too old to remove them says so before anything is removed, so it is never left half torn
+down.
+
 ## 0.15.0
 
 The printer now tells the app the fingerprint of each installed plugin's package, so a plugin

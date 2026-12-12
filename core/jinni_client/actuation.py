@@ -91,3 +91,9 @@ def prune_bespok3d_config_dir() -> None:
     """Take back the bespok3d include dir on teardown (our symlinks and any now-empty dirs), keeping
     any user files. The jinni knows the dir."""
     route("prune_bespok3d_config_dir", [], timeout=protocol.ACTION_CALL_TIMEOUT_S)
+
+
+def remove_bespok3d_config_dir() -> None:
+    """Remove the bespok3d config dir whole, plugin data and the user's own files included, when the
+    user chose to remove settings and data with Bespok3d. The jinni knows the dir."""
+    route("remove_bespok3d_config_dir", [], timeout=protocol.ACTION_CALL_TIMEOUT_S)

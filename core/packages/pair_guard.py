@@ -47,3 +47,16 @@ def guard_daemon_reaches_the_package_floor(manifest: dict) -> None:
     declared_floor = str(manifest.get("min_daemon_version") or "")
     if declared_floor and known_to_be_below(DAEMON_VERSION, declared_floor):
         raise IncompatiblePairError(DAEMON_SIDE, declared_floor, DAEMON_VERSION)
+
+
+# The first jinni that can remove the bespok3d config dir whole. A floor for that one choice, not
+# for the pair: an older jinni still tears down; it only cannot take settings and data with it.
+REMOVE_DATA_MIN_JINNI_VERSION = "0.3.0"
+
+
+def guard_jinni_can_remove_data() -> None:
+    """Refuse a teardown that asks for settings and data to go, before anything is removed, when
+    this printer's jinni is provably too old to remove them: half a teardown is worse than none."""
+    running = running_jinni_version()
+    if known_to_be_below(running, REMOVE_DATA_MIN_JINNI_VERSION):
+        raise IncompatiblePairError(JINNI_SIDE, REMOVE_DATA_MIN_JINNI_VERSION, running)

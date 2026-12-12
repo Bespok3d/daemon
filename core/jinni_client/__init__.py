@@ -19,6 +19,7 @@ from . import (
 from .actuation import (
     prune_bespok3d_config_dir,
     prune_dead_config_links,
+    remove_bespok3d_config_dir,
     remove_bespok3d_includes,
     restore_bespok3d_includes,
     run_actions,
@@ -67,6 +68,6 @@ __all__ = [
     "bespok3d_include_status", "reboot_required", "watch_line", "reboot_printer",
     "run_actions", "wire", "unwire",
     "prune_dead_config_links", "remove_bespok3d_includes", "restore_bespok3d_includes",
-    "prune_bespok3d_config_dir",
+    "prune_bespok3d_config_dir", "remove_bespok3d_config_dir",
     "fetch", "write_files",
 ]

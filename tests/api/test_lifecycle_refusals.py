@@ -60,3 +60,35 @@ async def test_a_whole_printer_op_that_cannot_run_says_why_in_the_printers_words
 
     assert response.status_code == 400
     assert response.json()["detail"] == "no plugin directory on this printer"
+
+
+
+async def test_teardown_refuses_a_jinni_too_old_to_remove_data_and_names_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _refusing(monkeypatch, "teardown", packages.IncompatiblePairError("jinni", "0.3.0", "0.2.0"))
+
+    response = await _ask_the_printer("/teardown")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == {
+        "error": "incompatible_pair", "side": "jinni", "required": "0.3.0", "running": "0.2.0",
+    }
+
+
+@pytest.mark.parametrize(("body", "remove_data"), [(None, False), ({"remove_data": True}, True)])
+async def test_teardown_passes_the_remove_data_choice_through(
+    monkeypatch: pytest.MonkeyPatch, body: dict | None, remove_data: bool,
+) -> None:
+    asked: list[bool] = []
+    monkeypatch.setattr(packages, "teardown",
+                        lambda paths, remove_data: asked.append(remove_data))
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test",
+    ) as client:
+        response = await client.post(
+            "/teardown", json=body, headers={"Authorization": f"Bearer {ISSUED_TOKEN}"})
+
+    assert response.status_code == 200
+    assert asked == [remove_data]

@@ -265,7 +265,7 @@ async def test_teardown_returns_ok(
     client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(jinni_client.dispatch, "get_jinni", _MockAdapter)
-    monkeypatch.setattr(packages, "teardown", _noop_vars)
+    monkeypatch.setattr(packages, "teardown", lambda paths, remove_data: None)
     response = await client.post("/teardown")
     assert response.status_code == 200
     assert response.json()["ok"] is True

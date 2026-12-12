@@ -6,7 +6,8 @@ from fastapi import APIRouter, HTTPException
 
 from core import jinni_client, packages
 
-from ..schemas import DeactivateResponse, TeardownResponse
+from ..schemas import DeactivateResponse, TeardownRequest, TeardownResponse
+from .refusals import refusal_detail
 
 router = APIRouter()
 
@@ -33,9 +34,12 @@ async def deactivate() -> DeactivateResponse:
     response_model=TeardownResponse,
     summary="Uninstall all plugins and remove config hooks; SSH caller removes the workspace",
 )
-async def teardown() -> TeardownResponse:
+async def teardown(choice: TeardownRequest | None = None) -> TeardownResponse:
+    remove_data = choice is not None and choice.remove_data
     try:
-        await asyncio.to_thread(packages.teardown, jinni_client.paths())
+        await asyncio.to_thread(packages.teardown, jinni_client.paths(), remove_data=remove_data)
+    except packages.IncompatiblePairError as exc:
+        raise HTTPException(status_code=409, detail=refusal_detail(exc)) from exc
     except packages.BlockedActionError as exc:
         raise HTTPException(status_code=409, detail={"error": "blocked", "blocked_actions": exc.blocked}) from exc  # noqa: E501
     except ValueError as exc:

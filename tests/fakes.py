@@ -13,7 +13,7 @@ from protocol import ActionResult, CommandEffect, DeviceHealth, OomReport, Servi
 from tests import fake_actuation, fake_integration, fake_vocab, fakes_services
 
 
-class FakeKlipperJinni(fakes_services.FakeSysVServices):
+class FakeKlipperJinni(fakes_services.FakeSysVServices, fake_integration.FakeIntegrationVerbs):
     """A klipper printer jinni as the daemon sees it over the socket. `paths_override` lets a test
     point the klipper paths at a real tmp tree, the way a real device jinni's own paths() would."""
     id = "fake-klipper"
@@ -63,27 +63,6 @@ class FakeKlipperJinni(fakes_services.FakeSysVServices):
 
     def write_files(self, plugin_dir: str, writes: list[dict]) -> list[ActionResult]:
         return fake_actuation.write_files(plugin_dir, writes)
-
-    def prune_dead_config_links(self) -> list[str]:
-        paths = self.paths()
-        return fake_integration.prune_dead_links(
-            [paths[key] for key in ("BESPOK3D_KLIPPER", "BESPOK3D_MOONRAKER") if paths.get(key)]
-        )
-
-    def remove_bespok3d_includes(self) -> None:
-        paths = self.paths()
-        fake_integration.remove_includes(paths["PRINTER_CFG"], paths["MOONRAKER_CFG"])
-
-    def restore_bespok3d_includes(self) -> None:
-        paths = self.paths()
-        fake_integration.restore_includes(paths["PRINTER_CFG"], paths["MOONRAKER_CFG"])
-
-    def prune_bespok3d_config_dir(self) -> None:
-        fake_integration.prune_config_dir(self.paths()["BESPOK3D_KLIPPER"])
-
-    def bespok3d_include_status(self) -> dict[str, bool]:
-        paths = self.paths()
-        return fake_integration.include_status(paths["PRINTER_CFG"], paths["MOONRAKER_CFG"])
 
     def render_service_script(self, service: dict, paths: dict[str, str]) -> str:
         return f"#gen {service['name']} {service['command']}"

@@ -4,7 +4,8 @@
 
 deactivate_all stops every plugin and removes the include hooks but KEEPS the plugin files, writing
 a marker so the next boot does not re-enable them (a reversible off-switch). teardown goes further:
-it uninstalls every plugin and prunes the bespok3d config directory (keeping any user .cfg files),
+it uninstalls every plugin and prunes the bespok3d config directory (keeping any user .cfg files,
+or removing it whole when the user chose to remove settings and data),
 the SSH caller then deletes the workspace. Both refuse mid-print and derive the plugin root from
 vars['BESPOK3D']. Editing the printer's own config and pruning its include dirs is device-realm
 mutation, so the daemon asks the jinni to do it (ADR-0037); the daemon owns only the $BESPOK3D tree
@@ -18,6 +19,7 @@ from .. import jinni_client
 from ..safety import OperationContext, OperationKind
 from .deactivation import neutralize_plugin
 from .manifest import manifest_at
+from .pair_guard import guard_jinni_can_remove_data
 from .print_guard import guard_no_print
 from .recovery import restart_services
 from .settle_originals import COPIES_REMOVED_UNCHECKED, settle_or_drop_kept_originals
@@ -60,13 +62,16 @@ def deactivate_all(vars: dict[str, str]) -> None:
     _write_deactivated_marker(data_root)
 
 
-def teardown(vars: dict[str, str]) -> None:
+def teardown(vars: dict[str, str], remove_data: bool = False) -> None:
     """Uninstall all plugins and remove config hooks; SSH caller removes the workspace. Remove every
     plugin's effect and files first, drop the include hooks, THEN restart the core services once, so
     a full teardown bounces Klipper/Moonraker a single time into the final clean state rather than
-    once per plugin (the restart storm)."""
+    once per plugin (the restart storm). With `remove_data` the bespok3d config dir goes whole at
+    the end, settings and plugin data included, once nothing loads from it any more."""
     # Guard at the top: remove_all_plugins removes unconditionally, with no per-plugin guard.
     guard_no_print()
+    if remove_data:
+        guard_jinni_can_remove_data()
     data_root = Path(vars["BESPOK3D"])
     plugin_root = data_root / "usr/local/plugins"
     restart_commands = remove_all_plugins(plugin_root, vars)
@@ -75,3 +80,5 @@ def teardown(vars: dict[str, str]) -> None:
         context = OperationContext(OperationKind.TEARDOWN)
         restart_services(plugin_root, restart_commands, vars, context)
     jinni_client.prune_bespok3d_config_dir()
+    if remove_data:
+        jinni_client.remove_bespok3d_config_dir()

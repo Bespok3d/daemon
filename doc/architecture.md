@@ -73,7 +73,8 @@ verbs (the daemon resolves and sequences, the jinni mutates the device): run a p
 start/restart/stop commands (`run_actions`), symlink placed files and site-package links into the
 system (`wire`) and remove them (`unwire`), write a patched (or restored) source back (`write_files`),
 and the config-include unwire (`remove_bespok3d_includes` / `prune_bespok3d_config_dir` /
-`prune_dead_config_links`). Actuation verbs serialize through one queue on the jinni and run off its
+`prune_dead_config_links`, and `remove_bespok3d_config_dir` when the user chose to remove settings
+and data on teardown). Actuation verbs serialize through one queue on the jinni and run off its
 event loop, so a long restart never blocks the concurrent reads or streams; as it wires, the jinni
 records each reversion in the plugin's `wiring.json` (the escape-hatch record). The daemon builds its
 logic ON these answers and mutates only its own `$BESPOK3D` tree; it never reaches in for the device

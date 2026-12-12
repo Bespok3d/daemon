@@ -18,7 +18,7 @@ from .access import (
 from .active_watch import ActiveWatchSetting
 from .capabilities import CapabilitiesResponse, Endpoint, KernelInfo
 from .health import LicenseResponse, OomReportResponse, StatusResponse
-from .lifecycle import DeactivateResponse, TeardownResponse
+from .lifecycle import DeactivateResponse, TeardownRequest, TeardownResponse
 from .packages import (
     InstallLogItem,
     InstallLogPhase,
@@ -66,6 +66,7 @@ __all__ = [
     "SelfCheckResponse",
     "StatusResponse",
     "SymlinkIssue",
+    "TeardownRequest",
     "TeardownResponse",
     "UninstallResponse",
     "WebReachBody",
