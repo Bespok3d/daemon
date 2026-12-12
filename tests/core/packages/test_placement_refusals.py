@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Two plugins placing the same file would each link over the other's, and removing either would
 take the other's file with it, so the second one is refused before a file lands. A web interface
-module also needs its permission, a printer that can host it, and the plugin's own name."""
+module also needs a printer that can host it and the plugin's own name."""
 
 import json
 from pathlib import Path
@@ -11,13 +11,12 @@ import pytest
 
 from core import packages
 from core.packages.batch_refusals import refused_packages
-from core.packages.errors import PlacementError
 from core.packages.placement_refusals import (
     destination_holders,
     placement_destinations,
     ui_module_refusal,
 )
-from tests.package_fixtures import package_bytes
+from tests.package_fixtures import placing_package
 
 UI_HOST_FLAGS = {"ui-modules"}
 
@@ -40,21 +39,8 @@ def _installed(plugin_root: Path, manifest: dict) -> None:
     (plugin_dir / "manifest.json").write_text(json.dumps(manifest))
 
 
-def _package(tmp_path: Path, manifest: dict) -> Path:
-    members = {entry["src"]: "payload\n" for entry in manifest["install"]["place"]}
-    package_path = tmp_path / f"{manifest['name']}.b3"
-    package_path.write_bytes(package_bytes(manifest, members))
-    return package_path
-
-
 def _curl(plugin_id: str) -> dict:
-    return _manifest(plugin_id, [{"class": "system-bin", "src": "files/bin/curl"}])
-
-
-def test_a_module_without_the_ui_module_permission_is_refused() -> None:
-    manifest = _ui_module_manifest("u1-tools", "u1-tools.mjs", permissions=[])
-
-    assert "ui-module permission" in (ui_module_refusal("u1-tools", manifest, UI_HOST_FLAGS) or "")
+    return _manifest(plugin_id, [{"class": "system-bin", "src": "files/bin/curl"}], ["system-bin"])
 
 
 def test_a_module_on_a_printer_that_cannot_host_one_is_refused() -> None:
@@ -75,7 +61,7 @@ def test_a_module_named_after_its_plugin_with_its_permission_is_accepted() -> No
     assert ui_module_refusal("u1-tools", manifest, UI_HOST_FLAGS) is None
 
 
-def test_a_plugin_placing_no_module_needs_no_permission() -> None:
+def test_a_plugin_placing_no_module_is_not_asked_about_modules() -> None:
     assert ui_module_refusal("curl-a", _curl("curl-a"), set()) is None
 
 
@@ -104,22 +90,10 @@ def test_install_refuses_a_second_plugin_placing_the_same_file(
     _installed(plugin_root, _curl("curl-a"))
 
     with pytest.raises(packages.ConflictError) as refusal:
-        packages.install(_package(tmp_path, _curl("curl-b")), {})
+        packages.install(placing_package(tmp_path, _curl("curl-b")), {})
 
     assert refusal.value.conflicts == ["curl-a"]
     assert not (plugin_root / "curl-b").exists()
-
-
-def test_install_refuses_a_module_without_its_permission_with_nothing_kept(
-    tmp_path: Path, plugin_root: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(packages, "PLUGIN_ROOT", plugin_root)
-    manifest = _ui_module_manifest("u1-tools", "u1-tools.mjs", permissions=[])
-
-    with pytest.raises(PlacementError, match="ui-module permission"):
-        packages.install(_package(tmp_path, manifest), {})
-
-    assert not (plugin_root / "u1-tools").exists()
 
 
 def test_a_batch_refuses_the_later_of_two_picks_placing_the_same_file(plugin_root: Path) -> None:
@@ -161,9 +135,3 @@ def test_a_batch_update_that_drops_a_file_frees_it_for_a_later_pick(plugin_root:
 
     assert refused_packages(plugin_root, picked_in_order, {}, printer_flags=set()) == {}
 
-
-def test_permissions_given_as_text_grant_no_module() -> None:
-    manifest = _ui_module_manifest("u1-tools", "u1-tools.mjs", permissions=[])
-    manifest["permissions"] = "no-ui-module"
-
-    assert "ui-module permission" in (ui_module_refusal("u1-tools", manifest, UI_HOST_FLAGS) or "")

@@ -15,6 +15,7 @@ from pathlib import Path
 from .. import jinni_client
 from .batch_plan import BatchPlan, Spec
 from .dependencies import installed_conflicts, provided_services, unsatisfied_requirements
+from .permission_refusal import permission_refusal
 from .placement_refusals import destination_holders, ui_module_refusal
 from .runas_refusal import runas_refusal
 
@@ -79,6 +80,7 @@ def refused_packages(
         reason = (
             _conflict_reason(plugin_root, manifest, accepted)
             or _requirement_reason(plugin_root, manifest, specs)
+            or permission_refusal(manifest["name"], manifest)
             or ui_module_refusal(manifest["name"], manifest, printer_flags)
             or runas_refusal(manifest["name"], manifest, printer_flags)
         )

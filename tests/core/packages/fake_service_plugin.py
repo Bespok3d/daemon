@@ -123,6 +123,7 @@ def worker_manifest(version: str, links: list[str], service: bool = True) -> dic
     if service:
         install["service"] = [{"name": SERVICE, "command": "/usr/bin/worker", "autostart": True}]
     return {"name": PLUGIN_ID, "version": version, "install": install,
+            "permissions": ["managed-service"] if service else [],
             "requires": {"variables": [{"name": "WORKER_PORT", "required": True}]}}
 
 

@@ -7,8 +7,9 @@ file lands under. Two plugins claiming the same destination would each link over
 and removing either one would take the other's file with it, so the second one is refused.
 
 A ui-module lands in the one flat directory the printer's web interface loads its modules from, so
-it answers three more questions: the plugin asks for it in `permissions`, the printer says it can
-host one, and the file carries the plugin's own name, so no plugin can claim another's module.
+it answers two more questions: the printer says it can host one, and the file carries the plugin's
+own name, so no plugin can claim another's module. Its permission is asked like every other class's,
+in `permission_refusal.py`.
 """
 
 from pathlib import Path
@@ -23,7 +24,7 @@ UI_MODULE_SUFFIX = ".mjs"
 Destination = tuple[str, str]
 
 
-def _placement_forms(place_entry: dict) -> list[dict]:
+def placement_forms(place_entry: dict) -> list[dict]:
     """Every shape one place entry takes on some printer: each variant folded over the entry, the
     way `conditions.resolve_variants` folds it, or the entry itself when it carries none. This
     printer's facts are not asked: they change with a firmware update, and a destination a plugin
@@ -50,7 +51,7 @@ def placement_destinations(manifest: dict) -> set[Destination]:
     destinations = {
         _destination(placement)
         for place_entry in place_entries
-        for placement in _placement_forms(place_entry)
+        for placement in placement_forms(place_entry)
     }
     return {destination for destination in destinations if destination is not None}
 
@@ -92,13 +93,6 @@ def _ui_module_names(manifest: dict) -> set[str]:
     }
 
 
-def _permissions(manifest: dict) -> list[str]:
-    """The permissions the plugin asks for. Only a list counts: a string would turn the check into a
-    substring test that a permission like `no-ui-module` passes."""
-    permissions = manifest.get("permissions")
-    return permissions if isinstance(permissions, list) else []
-
-
 def ui_module_refusal(plugin_id: str, manifest: dict, printer_flags: set[str]) -> str | None:
     """The sentence the user is shown when this package's UI module cannot go on this printer, or
     None when it places none or places it as the printer accepts. The first broken rule wins."""
@@ -107,10 +101,6 @@ def ui_module_refusal(plugin_id: str, manifest: dict, printer_flags: set[str]) -
         return None
     expected_name = f"{plugin_id}{UI_MODULE_SUFFIX}"
     rules = [
-        (
-            UI_MODULE_CLASS in _permissions(manifest),
-            f"{plugin_id} adds a web interface module without the ui-module permission",
-        ),
         (
             UI_MODULES_FLAG in printer_flags,
             "Web interface modules are not supported on this printer",

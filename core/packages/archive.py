@@ -5,11 +5,11 @@ the installed version. A .b3 is a zip of manifest.json plus the plugin's files; 
 catalog-only and never deployed (printer space is at a premium).
 
 unpack_package brackets the extraction with the safety checks that belong to it: refuse a package
-this daemon is too old for, refuse mid-print, refuse a package that would not fit, and refuse a
-package that left out a file the printer does not already hold as signed, all before a byte is
-written, then validate the plugin's baked Python deps in the staged copy. Nothing touches the
-installed version: a refusal drops the staged copy, and staging.swap_in puts a checked one in
-place.
+this daemon is too old for, refuse one that does more than it asks permission for, refuse
+mid-print, refuse a package that would not fit, and refuse a package that left out a file the
+printer does not already hold as signed, all before a byte is written, then validate the plugin's
+baked Python deps in the staged copy. Nothing touches the installed version: a refusal drops the
+staged copy, and staging.swap_in puts a checked one in place.
 """
 
 import json
@@ -36,6 +36,7 @@ from .members import (
 )
 from .pair_guard import guard_daemon_reaches_the_package_floor
 from .partial_package import refuse_unbacked_left_out_files
+from .permission_refusal import refuse_unlisted_permissions
 from .plugin_dir import contained_plugin_dir
 from .print_guard import guard_no_print_during_restart
 from .staged_update.staging import dropped_on_refusal, fresh_staged_dir
@@ -96,6 +97,7 @@ def unpack_package(plugin_root: Path, package_path: Path) -> StagedPackage:
         _refuse_uncontained_package(
             plugin_dir, package_zip.namelist(), members, manifest.get("files", []),
         )
+        refuse_unlisted_permissions(plugin_dir.name, manifest)
         # Measured first: it reads only the zip's own directory, while the next check hashes every
         # kept file the package left out.
         refuse_package_that_does_not_fit(package_zip, plugin_root, members)

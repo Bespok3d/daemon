@@ -438,6 +438,7 @@ def test_install_intent_place_and_restart(tmp_path: Path, monkeypatch: MP) -> No
                 "place": [{"class": "klipper-config", "src": src_rel}],
                 "restart": ["klipper"],
             },
+            "permissions": ["klipper-config", "restart"],
             "files": [packed_file_entry(src_rel, config_body)],
         }
     )
@@ -478,7 +479,9 @@ def test_managed_service_generates_and_wires_script(tmp_path: Path, monkeypatch:
     monkeypatch.setattr(sp, "run", fake_run)
     b3d = tmp_path / "b3d"
     service = {"name": "worker", "command": "/bin/worker", "autostart": True}
-    manifest = minimal_manifest(extra={"install": {"service": [service]}})
+    manifest = minimal_manifest(
+        extra={"install": {"service": [service]}, "permissions": ["managed-service"]},
+    )
     zip_path = tmp_path / "p.b3"
     zip_path.write_bytes(make_zip({"manifest.json": manifest}).getvalue())
 
@@ -501,7 +504,10 @@ def test_managed_service_refused_without_capability(tmp_path: Path, monkeypatch:
     no_service = NoServiceAdapter()
     monkeypatch.setattr(jinni_client.dispatch, "get_jinni", lambda: no_service)
     manifest = minimal_manifest(
-        extra={"install": {"service": [{"name": "worker", "command": "/bin/worker"}]}}
+        extra={
+            "install": {"service": [{"name": "worker", "command": "/bin/worker"}]},
+            "permissions": ["managed-service"],
+        }
     )
     zip_path = tmp_path / "p.b3"
     zip_path.write_bytes(make_zip({"manifest.json": manifest}).getvalue())
@@ -689,6 +695,7 @@ def test_uninstall_runs_declared_restart_hooks(tmp_path: Path, monkeypatch: MP) 
                 "place": [{"class": "klipper-config", "src": src_rel}],
                 "restart": ["klipper"],
             },
+            "permissions": ["klipper-config", "restart"],
             "files": [packed_file_entry(src_rel, config_body)],
         }
     )
@@ -2113,6 +2120,7 @@ def test_install_auto_deactivates_plugin_that_breaks_a_service(
             "place": [{"class": "moonraker-config", "src": _NOTIFIER_REL}],
             "restart": ["moonraker"],
         },
+        "permissions": ["moonraker-config", "restart"],
         "files": [packed_file_entry(_NOTIFIER_REL, _NOTIFIER_BODY)],
     })
     zip_path = tmp_path / "p.b3"
@@ -2259,6 +2267,7 @@ def _arrange_extra_install(tmp_path: Path, monkeypatch: MP) -> dict:
     # declaration too, or the daemon refuses them as members the manifest never signed.
     manifest = minimal_manifest("print-time-human", extra={
         "install": {"place": [{"class": "klipper-extra", "src": _EXTRA_REL}], "restart": ["klipper"]},  # noqa: E501
+        "permissions": ["klipper-extra", "restart"],
     })
     zip_path = tmp_path / "p.b3"
     zip_path.write_bytes(make_zip({

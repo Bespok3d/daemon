@@ -16,6 +16,7 @@ import io
 import json
 import zipfile
 from collections.abc import Mapping
+from pathlib import Path
 
 from core.packages.members import UNLISTED_BY_CONSTRUCTION, is_doc_member
 
@@ -60,6 +61,14 @@ def package_bytes(manifest: dict, members: Mapping[str, Member]) -> bytes:
     """A .b3 carrying `members`, with files[] filled in unless the caller declared its own."""
     declared = with_declared_files(manifest, members)
     return zip_bytes({"manifest.json": json.dumps(declared), **members})
+
+
+def placing_package(folder: Path, manifest: dict) -> Path:
+    """A .b3 written into `folder`, with one small payload for each file its manifest places."""
+    members = {entry["src"]: "payload\n" for entry in manifest["install"]["place"]}
+    package_path = folder / f"{manifest['name']}.b3"
+    package_path.write_bytes(package_bytes(manifest, members))
+    return package_path
 
 
 def raw_package_bytes(manifest: dict, members: Mapping[str, Member]) -> bytes:
