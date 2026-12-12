@@ -9,8 +9,6 @@ reason as a TOKEN and never as prose (ADR-0037); the client owns the wording the
 
 from typing import cast
 
-from bespok3d_contract import MISSING_SETTING_CODE
-
 from core import packages
 
 # Ordered as the app reads them: the reasons an install can be declined rather than failed.
@@ -28,7 +26,7 @@ REFUSALS = (
 _NAMED_LIST_REFUSALS: dict[type[Exception], tuple[str, str]] = {
     packages.ConflictError: ("conflict", "conflicts"),
     packages.RequirementError: ("requirement", "missing"),
-    packages.MissingSettingError: (MISSING_SETTING_CODE, "missing"),
+    packages.MissingSettingError: (packages.MISSING_SETTING_CODE, "missing"),
 }
 
 

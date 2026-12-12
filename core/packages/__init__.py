@@ -15,6 +15,8 @@ deferred until packages are signed.
 
 from pathlib import Path
 
+from bespok3d_contract import MISSING_SETTING_CODE  # noqa: F401  re-export for api.routes
+
 from ..data_root import DATA_ROOT
 from .batch_progress import ProgressSink  # noqa: F401  re-export for api.routes
 from .batch_uninstaller import run_uninstall_batch
