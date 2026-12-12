@@ -53,6 +53,10 @@ The check that the daemon still answers in the shape the app expects now reads t
 sample from the published contract package, instead of a copy kept in this repo and another in the
 app.
 
+A package picked with others whose manifest does not name its plugin, or whose lists of services,
+dependencies or conflicts are not lists the printer can read, is now left out as a package that
+could not be read, and the rest still install. Before, it could stop the whole pick.
+
 The daemon's README and contributing guide now link to the Bespok3d Discord, where Botspok3d
 answers questions about the docs.
 

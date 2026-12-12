@@ -13,6 +13,7 @@ from .dependencies import provided_services
 from .dependency_order import order_by_dependency
 from .pair_guard import guard_compatible_pair
 from .print_guard import guard_batch_no_print
+from .relations_shape import has_malformed_relations
 from .unreadable_install import has_unreadable_install
 from .user_vars import validate_user_vars
 
@@ -60,11 +61,23 @@ def _readable_packages(package_paths: list[Path]) -> tuple[dict[Path, dict], dic
     unreadable: dict[str, str] = {}
     for package_path in package_paths:
         try:
-            manifests[package_path] = read_manifest(package_path)
+            manifests[package_path] = _sortable_manifest(package_path)
         except Exception as broken:  # noqa: BLE001 - an unreadable file costs only itself
             unreadable[package_path.stem] = f"package could not be read: {broken}"
 
     return manifests, unreadable
+
+
+def _sortable_manifest(package_path: Path) -> dict:
+    """The package's manifest, refused when the batch could not name or sort it: every refusal
+    names the plugin, and the dependency sort reads every picked package's ties to other plugins
+    before any one package is judged."""
+    manifest = read_manifest(package_path)
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("name"), str):
+        raise ValueError("it does not name its plugin")
+    if has_malformed_relations(manifest):
+        raise ValueError("its lists of services, dependencies or conflicts cannot be read")
+    return manifest
 
 
 def _rejected_settings(specs: list[Spec], vars_by_id: dict[str, dict[str, str]]) -> dict[str, str]:

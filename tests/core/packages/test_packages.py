@@ -1941,6 +1941,46 @@ def test_install_batch_installs_the_rest_when_a_package_cannot_be_read(tmp_path:
     assert "could not be read" in rows["rfid-ntag"]["reason"]
 
 
+_VALID_BUT_FOR_THE_NAME = {
+    "version": "0.2.0", "conflicts": [], "permissions": [], "files": [],
+    "install": {"dirs": [], "symlinks": [], "patches": [], "start": []},
+}
+
+
+_UNNAMED = "it does not name its plugin"
+_UNSORTABLE = "its lists of services, dependencies or conflicts cannot be read"
+
+
+@pytest.mark.parametrize(("broken_manifest", "cause"), [
+    ({**_VALID_BUT_FOR_THE_NAME, "name": 42}, _UNNAMED),
+    (_VALID_BUT_FOR_THE_NAME, _UNNAMED),
+    ([], _UNNAMED),
+    ({**_VALID_BUT_FOR_THE_NAME, "name": "broken", "provides": 5}, _UNSORTABLE),
+    ({**_VALID_BUT_FOR_THE_NAME, "name": "broken", "provides": [{}]}, _UNSORTABLE),
+    ({**_VALID_BUT_FOR_THE_NAME, "name": "broken", "require": [{}]}, _UNSORTABLE),
+    ({**_VALID_BUT_FOR_THE_NAME, "name": "broken", "depends": [5]}, _UNSORTABLE),
+    ({**_VALID_BUT_FOR_THE_NAME, "name": "broken", "conflicts": 5}, _UNSORTABLE),
+])
+def test_install_batch_installs_the_rest_when_a_package_cannot_be_named_or_sorted(
+    broken_manifest: object, cause: str, tmp_path: Path, monkeypatch: MP,
+) -> None:
+    """A manifest that does not name its plugin as text, or whose ties to other plugins are not the
+    lists the dependency sort reads, costs only that package: it is refused as unreadable, under the
+    file name, before any check."""
+    plugin_root = tmp_path / "plugins"
+    monkeypatch.setattr(packages, "PLUGIN_ROOT", plugin_root)
+    camera = make_package_file(tmp_path, "camera")
+    broken = tmp_path / "broken.b3"
+    with zipfile.ZipFile(broken, "w") as broken_zip:
+        broken_zip.writestr("manifest.json", json.dumps(broken_manifest))
+
+    rows = rows_by_plugin(packages.install_batch({}, [broken, camera], {}))
+
+    assert rows["camera"]["ok"] is True
+    assert rows["broken"]["ok"] is False
+    assert rows["broken"]["reason"] == f"package could not be read: {cause}"
+
+
 def test_install_batch_leaves_out_only_the_plugin_whose_setting_is_unusable(tmp_path: Path, monkeypatch: MP) -> None:  # noqa: E501
     """One value the printer will not take costs its own plugin: it is left out with the sentence a
     single install shows, nothing is written for it, and every other plugin in the call installs."""
