@@ -128,3 +128,19 @@ def test_uninstall_batch_allows_a_dependent_inside_the_selection(
     assert {entry["plugin_id"] for entry in results} == {"provider", "consumer"}
     assert not (tmp_path / "provider").exists()
     assert not (tmp_path / "consumer").exists()
+
+
+def test_uninstall_batch_reports_a_selected_dependent_removed_with_its_provider(
+    tmp_path: Path, monkeypatch: MP,
+) -> None:
+    """overlay goes when camera, which it needs, is removed first: it is removed, not skipped."""
+    monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
+    _write_plugin(tmp_path, "camera", provides=["stream"])
+    _write_plugin(tmp_path, "overlay", depends=["stream"])
+
+    results = packages.uninstall_batch(["camera", "overlay"], {})
+
+    overlay_result = next(result for result in results if result["plugin_id"] == "overlay")
+    assert overlay_result["ok"] is True
+    assert overlay_result["skipped"] is False
+    assert not (tmp_path / "overlay").exists()

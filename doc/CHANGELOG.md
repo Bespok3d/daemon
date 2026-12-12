@@ -75,6 +75,9 @@ Nor can a plugin it needs be removed, even when the cut-off plugin is only in it
 
 Removing a plugin together with what needs it no longer crashes when two plugins need each other.
 
+When several plugins are removed together and one of them goes with a plugin it needs, it is now
+reported as removed, not as "not installed".
+
 A plugin's startup scripts now belong to root, and the plugin itself can no longer change them, so
 it cannot change what the printer runs at boot. This holds after every install, update, settings
 change, file restore and recovery after a firmware update.

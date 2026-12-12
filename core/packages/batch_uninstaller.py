@@ -25,12 +25,20 @@ from .uninstaller import removal_restart_commands, remove_with_dependents
 def _uninstall_one(plugin_root: Path, plugin_id: str, vars: dict[str, str], removed: list[str]) -> dict:  # noqa: E501
     """Remove one selected plugin (and any not-yet-removed dependents) WITHOUT restarting, contained
     so one plugin's failure does not abort the batch. Returns the per-plugin result."""
+    if plugin_id in removed:
+        return _removed_result(plugin_id)
     if not contained_plugin_dir(plugin_root, plugin_id).exists():
         return {"plugin_id": plugin_id, "ok": True, "skipped": True, "reason": "not installed", "log": []}  # noqa: E501
     try:
         remove_with_dependents(plugin_root, plugin_id, vars, removed)
     except Exception as exc:  # noqa: BLE001 - one plugin's removal error must NOT abort the batch
         return {"plugin_id": plugin_id, "ok": False, "skipped": False, "reason": f"uninstall error: {type(exc).__name__}: {exc}", "log": []}  # noqa: E501
+    return _removed_result(plugin_id)
+
+
+def _removed_result(plugin_id: str) -> dict:
+    """A selected plugin an earlier removal in this batch already took out as its dependent was
+    removed all the same, so it reports removed rather than "not installed"."""
     return {"plugin_id": plugin_id, "ok": True, "skipped": False, "reason": "", "log": []}
 
 
