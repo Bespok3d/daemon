@@ -26,7 +26,7 @@ REFUSALS = (
 _NAMED_LIST_REFUSALS: dict[type[Exception], tuple[str, str]] = {
     packages.ConflictError: ("conflict", "conflicts"),
     packages.RequirementError: ("requirement", "missing"),
-    packages.MissingSettingError: ("missing_setting", "missing"),
+    packages.MissingSettingError: (packages.MISSING_SETTING_CODE, "missing"),
 }
 
 

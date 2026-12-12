@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ..results import item, phase
 from .archive import unpack_package
-from .batch_rows import failed_result, install_error
+from .batch_rows import failed_result, install_error, refusal_reason
 from .deactivation import deactivate_plugin, finalize_install_outcome
 from .errors import MissingSettingError
 from .extraction import discard_extraction, discard_if_first_install
@@ -70,7 +70,7 @@ def apply_one(
         # arrived without a value it says it needs, leaves nothing on the printer rather than a
         # deactivated tree the daemon never applied.
         discard_extraction(plugin_dir)
-        return failed_result(plugin_id, install_error(refused_package), [extract]), []
+        return failed_result(plugin_id, refusal_reason(refused_package), [extract]), []
     except Exception as exc:  # noqa: BLE001 - one plugin's apply error must NOT abort the batch
         reason = install_error(exc)
         deactivate_plugin(plugin_dir, full_vars, reason)

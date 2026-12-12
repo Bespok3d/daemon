@@ -5,11 +5,23 @@ turn. A row has to end up saying what installing that plugin on its own would ha
 includes the last word the single restart at the end of the batch has on it.
 """
 
+import json
+
 from .batch_progress import BatchProgress
+from .errors import MISSING_SETTING_CODE, MissingSettingError
 
 
 def install_error(failure: Exception) -> str:
     return f"install error: {type(failure).__name__}: {failure}"
+
+
+def refusal_reason(refusal: Exception) -> str:
+    """The reason of a row whose package was refused before anything was applied. One refused for a
+    setting with no value carries the code a single install's 409 carries, then the setting names
+    as JSON (a name holding a comma still reads back whole), so the app asks for those values."""
+    if isinstance(refusal, MissingSettingError):
+        return f"{MISSING_SETTING_CODE}: {json.dumps(refusal.missing)}"
+    return install_error(refusal)
 
 
 def failed_result(plugin_id: str, reason: str, log: list[dict]) -> dict:

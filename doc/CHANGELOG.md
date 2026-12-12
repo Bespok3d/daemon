@@ -32,6 +32,10 @@ down.
 The note at the top of the packaging script no longer points to a second file list that does not
 exist: the printer gets whatever the package holds. Nothing changes on the printer.
 
+When the printer refuses a plugin in a batch of installs or updates because a setting has no value,
+it now tells the app which settings in a fixed form, the same way it does for a single install. The
+app no longer has to read the printer's English sentence to ask you for them.
+
 The printer's Bespok3d service no longer starts without its security certificate. Before, it
 started without encryption, which the app never accepted anyway. Setting the printer up again from
 the app makes a new certificate.
