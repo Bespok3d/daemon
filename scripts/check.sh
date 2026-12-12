@@ -24,7 +24,7 @@ VENV="$REPO_DIR/.venv"
 # only line that knows where they are. `|| true` because a missing install must reach the message below
 # instead of ending the script silently under `set -e`.
 B3D_TOOLING="${B3D_TOOLING:-$(cd "$REPO_DIR" && npx --no-install b3d-tooling-path 2> /dev/null || true)}"
-if [ ! -f "$B3D_TOOLING/em-dash-guard.mjs" ] || [ ! -f "$B3D_TOOLING/release-trigger-detector.mjs" ]; then
+if [ ! -f "$B3D_TOOLING/gate-lib.sh" ] || [ ! -f "$B3D_TOOLING/python-tools.txt" ]; then
     echo "The shared gate helpers (@bespok3d/tooling) are not installed, or are older than the checks" >&2
     echo "this gate runs. Run this once from the repo root, then try again:" >&2
     echo "  npm ci" >&2
@@ -32,33 +32,15 @@ if [ ! -f "$B3D_TOOLING/em-dash-guard.mjs" ] || [ ! -f "$B3D_TOOLING/release-tri
     exit 1
 fi
 
+# The reporting shell (run_check, gate_summary) and the Python 3.11 lookup every repo's gate shares.
+# shellcheck source=/dev/null
+. "$B3D_TOOLING/gate-lib.sh"
+
 cd "$REPO_DIR"
 
-PASS=0
-FAIL=0
-FAILURES=""
-
-run_check() {
-    local label="$1"
-    shift
-    printf "  %-28s" "$label"
-    if "$@" > /tmp/daemon_check_out 2>&1; then
-        echo "ok"
-        PASS=$((PASS + 1))
-    else
-        echo "FAIL"
-        FAIL=$((FAIL + 1))
-        FAILURES="$FAILURES\n--- $label ---\n$(cat /tmp/daemon_check_out)\n"
-    fi
-}
-
-PYTHON_BIN=""
-if command -v python3.11 > /dev/null 2>&1; then
-    PYTHON_BIN="$(command -v python3.11)"
-elif command -v uv > /dev/null 2>&1; then
-    uv python install 3.11 > /dev/null 2>&1 || true
-    PYTHON_BIN="$(uv python find 3.11 2> /dev/null || true)"
-fi
+# The interpreter comes from the shared helper, which resolves python3.11 to its real file: a venv built
+# from a symlinked python3.11 (as uv installs it) cannot find its standard library and fails to set up.
+PYTHON_BIN="$(b3d_python311_bin || true)"
 if [ -z "$PYTHON_BIN" ] || ! "$PYTHON_BIN" --version 2>&1 | grep -q "^Python 3\.11\."; then
     echo "ERROR: Python 3.11 (the daemon's target runtime) is required but was not found and could" >&2
     echo "       not be provisioned. Install python3.11 or uv; refusing to run on another interpreter." >&2
@@ -69,25 +51,29 @@ if [ -d "$VENV" ] && ! "$VENV/bin/python" --version 2>&1 | grep -q "^Python 3\.1
     echo "Daemon .venv is $("$VENV/bin/python" --version 2>&1), not 3.11; rebuilding..."
     rm -rf "$VENV"
 fi
+# The .venv must follow a changed pin too (bespok3d-contract is staged from it), so it is rebuilt
+# whenever a requirements list differs from the lists it was built from. Rebuilt, not reinstalled
+# over: pip never removes a package dropped from a list, and CI always starts from a fresh .venv.
+# Compared by content, not file time: the shared tool list comes from an npm package, whose files all
+# carry the same fixed date, so a newer-than test would miss a bump of it.
+REQUIREMENT_LISTS=(requirements.txt requirements-dev.txt "$B3D_TOOLING_DIR/python-tools.txt")
+INSTALLED_LISTS="$VENV/.requirements-installed"
+if [ -d "$VENV" ] && ! cat "${REQUIREMENT_LISTS[@]}" | cmp -s - "$INSTALLED_LISTS"; then
+    echo "The requirements changed since the daemon .venv was built; rebuilding..."
+    rm -rf "$VENV"
+fi
 if [ ! -d "$VENV" ]; then
     echo "Creating .venv ($("$PYTHON_BIN" --version 2>&1))..."
     "$PYTHON_BIN" -m venv "$VENV"
-fi
-# An existing .venv must follow a changed pin too (bespok3d-contract is staged from it), so the install
-# runs again whenever a requirements file is newer than the last install.
-INSTALLED_STAMP="$VENV/.requirements-installed"
-if [ ! -f "$INSTALLED_STAMP" ] || [ requirements.txt -nt "$INSTALLED_STAMP" ] \
-    || [ requirements-dev.txt -nt "$INSTALLED_STAMP" ]; then
-    echo "Installing dependencies..."
-    "$VENV/bin/pip" install --quiet -r requirements.txt -r requirements-dev.txt
-    touch "$INSTALLED_STAMP"
+    "$VENV/bin/pip" install --quiet -r requirements.txt -r requirements-dev.txt \
+        -r "$B3D_TOOLING_DIR/python-tools.txt"
+    cat "${REQUIREMENT_LISTS[@]}" > "$INSTALLED_LISTS"
 fi
 
 echo "Daemon gate (Python $("$VENV/bin/python" --version 2>&1 | awk '{print $2}'))"
-run_check "em-dash / en-dash ban" node "$B3D_TOOLING/em-dash-guard.mjs" "$REPO_DIR" \
-    --name S99bespok3d --name s10bespok3d-daemon
-run_check "workflow pinning"      node "$B3D_TOOLING/workflow-pinning-detector.mjs" "$REPO_DIR"
-run_check "release trigger"       node "$B3D_TOOLING/release-trigger-detector.mjs" "$REPO_DIR"
+em_dash_check "$REPO_DIR" --name S99bespok3d --name s10bespok3d-daemon
+workflow_pinning_check "$REPO_DIR"
+release_trigger_check "$REPO_DIR"
 run_check "cross-file private imports" "$VENV/bin/python" scripts/private_import_guard.py
 run_check "generic-daemon boundary" "$VENV/bin/python" scripts/generic_daemon_guard.py
 run_check "size ratchet" "$VENV/bin/python" scripts/size_ratchet.py
@@ -95,9 +81,4 @@ run_check "pytest" "$VENV/bin/pytest" --tb=short -q
 run_check "ruff"   "$VENV/bin/ruff" check .
 run_check "mypy"   "$VENV/bin/mypy" .
 
-echo ""
-echo "  $PASS passed, $FAIL failed"
-if [ "$FAIL" -ne 0 ]; then
-    printf "%b" "$FAILURES" >&2
-    exit 1
-fi
+gate_summary

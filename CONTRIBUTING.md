@@ -42,9 +42,10 @@ your system Python.
 
 ### 2. Clone and install the gate tooling
 
-The shared gate helpers and the workspace detectors ship as the npm package `@bespok3d/tooling`, pinned
-in `package.json`; the shared Python packages come from `bespok3d-contract` on PyPI, pinned in
-`requirements.txt`. Changes are made on `dev`, so clone that branch:
+The shared gate helpers, the workspace detectors and the list of Python lint and test tools ship as the
+npm package `@bespok3d/tooling`, pinned in `package.json`; the shared Python packages come from
+`bespok3d-contract` on PyPI, pinned in `requirements.txt`. Changes are made on `dev`, so clone that
+branch:
 
 ```sh
 git clone --branch dev git@github.com:Bespok3d/daemon.git

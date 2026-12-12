@@ -5,6 +5,9 @@
 The daemon's README and contributing guide now link to the Bespok3d Discord, where Botspok3d
 answers questions about the docs.
 
+The daemon's checks now use the same fixed versions of ruff, mypy and pytest as every other Bespok3d
+repo, taken from one shared list.
+
 A plugin can now add a module to the printer's web interface. It must ask for the ui-module
 permission, the module must carry the plugin's own name, and the printer's adapter must say it can
 host one. Otherwise the printer refuses the plugin and tells you why.

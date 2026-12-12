@@ -4,6 +4,6 @@
   "description": "Node tooling for the daemon's gate only; the daemon itself is Python.",
   "license": "AGPL-3.0-or-later",
   "devDependencies": {
-    "@bespok3d/tooling": "0.1.1"
+    "@bespok3d/tooling": "0.1.3"
   }
 }

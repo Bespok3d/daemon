@@ -8,6 +8,8 @@ FROM python:3.11-slim
 RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /daemon
-COPY requirements.txt requirements-dev.txt ./
-RUN pip install --no-cache-dir -r requirements.txt -r requirements-dev.txt
+# The shared lint and test tools come from the @bespok3d/tooling npm package: run `npm ci` before
+# building, so node_modules holds it.
+COPY requirements.txt requirements-dev.txt node_modules/@bespok3d/tooling/python-tools.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-dev.txt -r python-tools.txt
 COPY . .

@@ -10,6 +10,12 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PURE_CORES="core/intent.py,core/print_events.py,core/auth.py"
 PROP_TESTS="tests/core/test_intent_props.py tests/core/test_print_events_props.py tests/core/test_auth_props.py"
 
+if [ ! -f "$REPO_ROOT/node_modules/@bespok3d/tooling/python-tools.txt" ]; then
+    echo "The shared lint and test tool list (@bespok3d/tooling) is not installed. Run this once from" >&2
+    echo "the repo root, then try again:" >&2
+    echo "  npm ci" >&2
+    exit 1
+fi
 if ! docker info > /dev/null 2>&1; then
     echo "Docker is not running. Start Docker and retry." >&2
     exit 1
