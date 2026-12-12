@@ -31,7 +31,8 @@ setting or a kernel module now stays root's, like one with a root service, becau
 files. The records that say a plugin was switched off are now root's, so nothing else can make the
 printer switch a plugin back on. A plugin's config template can no longer make root read or write a
 file outside the plugin. A file planted where the daemon keeps its helper's process number can no
-longer stop the daemon from starting.
+longer stop the daemon from starting. A plugin that links into the printer's access list, process
+numbers or database folders, or steps up with `..` in a link, now stays root's too.
 
 When the printer refuses a plugin because of where it would put its files, the app now shows the
 reason in plain words, like any other refusal, instead of a general error.

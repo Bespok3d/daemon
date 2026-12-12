@@ -61,6 +61,13 @@ def _linking_to(target: str) -> dict:
     _linking_to("$BESPOK3D/venv/lib/python3.11/site-packages/worker.py"),
     _linking_to("$BESPOK3D/var/lib/daemon/core/main.py"),
     _linking_to("$BESPOK3D/var/lib"),
+    _linking_to("$BESPOK3D/auth/acl.json"),
+    _linking_to("$BESPOK3D/run/worker.pid"),
+    _linking_to("$BESPOK3D/var/db/x"),
+    _linking_to("$BESPOK3D/var/active-watch/x"),
+    _linking_to("/var/db/dhcpcd/../../../venv/x.pth"),
+    _linking_to("/home/lava/../lava/fluidd"),
+    _linking_to("$BESPOK3D_KLIPPER/x/../a.cfg"),
     {"install": {**KLIPPER_ONLY, "place": [{"name": "tool", "class": "bin", "variants": [
         {"when": {"arch": "aarch64"}, "src": "files/tool", "class": "system-bin"}]}]}},
 ])
@@ -85,8 +92,6 @@ def test_root_runs_the_files_of_a_plugin_a_setting_links_into_a_system_folder() 
     {"install": {"place": [{"class": "klipper-config", "src": "files/a.cfg"}], "start": []}},
     _linking_to("/home/lava/fluidd"),
     _linking_to("/etcetera/x"),
-    _linking_to("/home/lava/../lava/fluidd"),
-    _linking_to("$BESPOK3D_KLIPPER/x/../a.cfg"),
     {"install": {**KLIPPER_ONLY, "place": [{"class": "ui-module", "src": "files/ui/x.mjs"}]}},
 ])
 def test_root_runs_nothing_of_a_plugin_that_has_it_run_nothing(manifest: dict) -> None:
@@ -110,6 +115,14 @@ def test_a_link_wired_into_a_system_folder_before_a_reconfigure_still_counts(
 
 def test_a_link_wired_at_the_bespok3d_etc_folder_still_counts(tmp_path: Path) -> None:
     _record_links(tmp_path, ["/userdata/bespok3d/etc"])
+
+    root_runs, _ = root_runs_installed_plugin(tmp_path, {"install": KLIPPER_ONLY}, U1_LAYOUT, set())
+
+    assert root_runs
+
+
+def test_a_link_wired_through_a_printer_link_with_a_step_up_still_counts(tmp_path: Path) -> None:
+    _record_links(tmp_path, ["/var/db/dhcpcd/../../../venv/x.pth"])
 
     root_runs, _ = root_runs_installed_plugin(tmp_path, {"install": KLIPPER_ONLY}, U1_LAYOUT, set())
 

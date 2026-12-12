@@ -174,12 +174,15 @@ Install, update, batch update, reconfigure, file restore and recovery after OTA 
   service running as another user names on its command line: that folder goes to that service's
   own user (`core/packages/data_folders.py`), so the service can write its data and nothing root
   runs reads it. A folder a root service also names stays root's. A link
-  target is judged where it lands, with the printer's layout and the plugin's settings filled in and
-  `..` resolved; a target that still names no absolute folder, or a folder above a system folder,
-  counts as root's, and so does a target in a Bespok3d folder root runs or reads (`etc`, `bin`,
-  `sbin`, `lib`, the Python environments, the daemon's code in `var/lib/daemon`). A data folder
+  target is judged where it lands, with the printer's layout and the plugin's settings filled in; a
+  `..` step counts as root's, since a printer link on the way (the DHCP lease folder links into the
+  Bespok3d tree) can carry it anywhere. A target that still names no absolute folder, or a folder
+  above a system folder, counts as root's, and so does a target in a Bespok3d folder root runs or
+  reads (`etc`, `bin`, `sbin`, `lib`, the Python environments, the daemon's code in
+  `var/lib/daemon`, `auth`, `run`, `var/db`, `var/active-watch`). A data folder
   named `daemon` is refused, since it is the daemon's own code. If the jinni cannot name the
-  printer's variant, the plugin folder is still taken back for root first. Every link the printer recorded wiring for the plugin (`wiring.json`) is judged
+  printer's variant, the plugin folder is still taken back for root first. Every link the
+  printer recorded wiring for the plugin (`wiring.json`) is judged
   too, its own boot script registrations aside, so a link an earlier setting aimed at a system
   folder still counts after a reconfigure. Saved settings that cannot be read keep the plugin root's
   and fail the step.

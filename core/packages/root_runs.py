@@ -13,11 +13,13 @@ interface module (`ui-module`) is not root's: the browser runs it, and the print
 Klipper user.
 
 A link target is judged where it lands: with the printer's layout and the plugin's own settings
-filled in, and `..` resolved, so neither a setting nor a layout folder can aim a link at a system
-folder unseen. A target that still does not name one absolute folder could land anywhere, so it
-counts as read by root, and so does a link into, or at a folder above, a system folder or a Bespok3d
-folder root runs or reads: the boot scripts and web server settings under `$BESPOK3D/etc`, the
-programs, modules and Python environments, and the daemon's own code in `$BESPOK3D/var/lib/daemon`.
+filled in, so neither a setting nor a layout folder can aim a link at a system folder unseen. A `..`
+step counts as read by root: a printer link on the way (the DHCP lease folder links into the
+Bespok3d tree) can carry it anywhere. A target that still does not name one absolute folder could
+land anywhere, so it counts too, and so does a link into, or at a folder above, a system folder or a
+Bespok3d folder root runs or reads: the boot scripts and web server settings under `$BESPOK3D/etc`,
+the programs, modules and Python environments, the daemon's own code in `$BESPOK3D/var/lib/daemon`,
+the access list in `auth`, the process numbers in `run`, `var/db` and `var/active-watch`.
 Every link the printer recorded wiring for the plugin is judged too, so a link an earlier setting
 aimed at a system folder still counts after a reconfigure. The plugin's own boot script
 registrations are left out of that record: their scripts are root's already.
@@ -34,13 +36,17 @@ from .user_vars import expand, load_user_vars, with_declared_defaults
 from .wiring_record import recorded_links
 
 INIT_D_FOLDER = "init.d"
+PARENT_FOLDER = ".."
 ROOT_READ_CLASSES = frozenset({"system-bin", "kernel-module", "web-location"})
 ROOT_READ_FOLDERS = (
     "/etc", "/usr", "/bin", "/sbin", "/lib", "/lib64", "/boot", "/root", "/var/spool/cron",
 )
 LAYOUT_ROOT_FOLDERS = tuple(
     f"$BESPOK3D/{folder}"
-    for folder in ("bin", "sbin", "etc", "lib", "venv", "venv-plugins", "var/lib/daemon")
+    for folder in (
+        "bin", "sbin", "etc", "lib", "venv", "venv-plugins", "var/lib/daemon", "auth", "run",
+        "var/db", "var/active-watch",
+    )
 )
 LAYOUT_NAME_SIGN = "$"
 
@@ -60,7 +66,8 @@ def _root_runs_with_settings(
 ) -> bool:
     settings = with_declared_defaults(manifest, load_user_vars(plugin_dir))
     registered = {posixpath.normpath(expand(path, vars)) for path in boot_registrations}
-    wired = {posixpath.normpath(link) for link in recorded_links(plugin_dir)} - registered
+    wired = {link for link in recorded_links(plugin_dir)
+             if posixpath.normpath(link) not in registered}
     return root_runs_plugin_files(manifest, {**vars, **settings}, wired)
 
 
@@ -86,10 +93,10 @@ def _root_read_folders(vars: dict[str, str]) -> list[list[str]]:
 
 
 def _is_read_by_root(target: str, root_folders: list[list[str]]) -> bool:
+    segments = _path_segments(target)
     if not target.startswith("/") or LAYOUT_NAME_SIGN in target:
         return True
-    segments = _path_segments(posixpath.normpath(target))
-    if INIT_D_FOLDER in segments:
+    if INIT_D_FOLDER in segments or PARENT_FOLDER in segments:
         return True
     return any(_starts_with(segments, folder) or _starts_with(folder, segments)
                for folder in root_folders)
