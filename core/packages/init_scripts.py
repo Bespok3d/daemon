@@ -12,14 +12,17 @@ callers do not carry a second copy of it.
 
 The script name is manifest input: a service or kernel module names itself and the daemon renders
 that name into a boot script the printer runs as root at every boot. Containment is the same rule
-the package members answer to, so it is the same function.
+the package members answer to, so it is the same function. The script is written root's alone
+(`root_only.py`): the printer runs it as root, and the plugin runs as the runtime user.
 """
 
 from collections.abc import Callable
 from pathlib import Path
 
+from ..autostart import kmodule_placement, service_placement
 from ..results import item
 from .members import stays_contained, stays_inside_its_parent_dir
+from .root_only import write_root_only
 
 ESCAPING_SCRIPT_NAME = "not a script name inside the plugin's own init.d dir"
 ESCAPING_SCRIPT_SOURCE = "not a path to that script inside the plugin's own dir"
@@ -37,14 +40,24 @@ def write_init_script(
     source = placement["source"]
     if not _is_the_scripts_own_path(plugin_dir, source, script_name):
         return item(f"{script_name}: {ESCAPING_SCRIPT_SOURCE}", ok=False)
-    target = plugin_dir / source
     try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(render())
-        target.chmod(0o755)
+        write_root_only(plugin_dir, source, render())
     except Exception as exc:
         return item(f"{script_name}: {exc}", ok=False)
     return item(script_name, ok=True)
+
+
+def boot_script_sources(plugin_dir: Path, raw_install: dict) -> set[str]:
+    """Where, inside the plugin, each boot script its install declares is written. A place the
+    write would refuse holds no boot script, so it is left out."""
+    placements = [
+        *(service_placement(service) for service in raw_install.get("service", [])),
+        *(kmodule_placement(kmodule) for kmodule in raw_install.get("kmodule", [])),
+    ]
+    return {
+        placement["source"] for placement in placements
+        if _is_the_scripts_own_path(plugin_dir, placement["source"], placement["script"])
+    }
 
 
 def _is_the_scripts_own_path(plugin_dir: Path, source: str, script_name: str) -> bool:

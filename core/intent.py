@@ -141,4 +141,5 @@ def normalize_install(install: dict, facts: dict[str, str] | None = None) -> dic
         "stops": [*service_stops, *module_unloads],
         "module_loads": module_loads,
         "module_load_names": module_load_names,
+        "data_names": resolved.get("data", []),
     }

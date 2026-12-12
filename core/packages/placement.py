@@ -15,6 +15,7 @@ from pathlib import Path
 from .. import jinni_client
 from ..results import item, phase
 from .user_vars import expand
+from .wiring_record import recorded_links
 
 
 def apply_modes(plugin_dir: Path, files: list[dict]) -> dict:
@@ -74,13 +75,23 @@ def _is_still_wired_to_this_plugin(destination: str, plugin_dir: Path) -> bool:
 
 
 def remove_plugin_symlinks(symlinks: list[dict], plugin_dir: Path, vars: dict[str, str]) -> None:
-    """Resolve each symlink's destination and ask the jinni to unwire it (drop the symlink, restore
-    any backed-up stock original), leaving alone any destination another plugin now owns."""
-    resolved = [str(Path(expand(link["to"], vars))) for link in symlinks]
-    destinations = [destination for destination in resolved
-                    if _is_still_wired_to_this_plugin(destination, plugin_dir)]
-    if destinations:
-        jinni_client.unwire(str(plugin_dir), destinations)
+    """Unwire every link the manifest declares and every link the jinni recorded wiring for this
+    plugin. The record covers what the manifest no longer names: a link an older version placed,
+    and every link of a plugin whose manifest cannot be read."""
+    declared = {str(Path(expand(link["to"], vars))) for link in symlinks}
+    unwire_links(plugin_dir, declared | recorded_links(plugin_dir))
+
+
+def unwire_links(plugin_dir: Path, destinations: set[str]) -> list[str]:
+    """Ask the jinni to unwire each destination (drop the symlink, restore any backed-up stock
+    original), leaving alone any destination another plugin now owns. Returns the destinations the
+    jinni unwired."""
+    still_ours = sorted(destination for destination in destinations
+                        if _is_still_wired_to_this_plugin(destination, plugin_dir))
+    if not still_ours:
+        return []
+    results = jinni_client.unwire(str(plugin_dir), still_ours)
+    return [destination for destination, result in zip(still_ours, results) if result.ok]
 
 
 def points_into(link: Path, target_dir: Path) -> bool:

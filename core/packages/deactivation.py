@@ -73,11 +73,14 @@ def neutralize_plugin(plugin_dir: Path, vars: dict[str, str]) -> None:
 
 def deactivate_plugin(plugin_dir: Path, vars: dict[str, str], reason: str) -> None:
     """Switch a plugin off and record why. A manifest that cannot be read says nothing about what to
-    undo, so the plugin is marked off without that step rather than the marking failing: a plugin
-    that cannot be switched off is one the printer cannot get back from."""
+    undo beyond the links the jinni recorded wiring, so only those come off, rather than the marking
+    failing: a plugin that cannot be switched off is one the printer cannot get back from. The
+    marker goes first, so a jinni that fails while the plugin comes off still leaves it marked."""
+    (plugin_dir / DEACTIVATED_MARKER).write_text(json.dumps({"reason": reason}))
     if readable_manifest(plugin_dir) is not None:
         neutralize_plugin(plugin_dir, vars)
-    (plugin_dir / DEACTIVATED_MARKER).write_text(json.dumps({"reason": reason}))
+    else:
+        remove_plugin_symlinks([], plugin_dir, vars)
 
 
 def finalize_install_outcome(plugin_dir: Path, vars: dict[str, str], log: list[dict]) -> None:

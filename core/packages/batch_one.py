@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One package's turn inside a batch: unpack it, settle the config it will be applied with, run its
-install phases and defer its restart.
+"""One package's turn inside a batch: stage it, check it, put it in place, settle the config it will
+be applied with, run its install phases and defer its restart.
 
 A failure here is contained to this plugin (recover_one's pattern), so the rest of the batch still
 completes. The loop that calls this, and the single restart at the end, live in `batch.py`.
@@ -10,14 +10,16 @@ completes. The loop that calls this, and the single restart at the end, live in 
 from pathlib import Path
 
 from ..results import item, phase
-from .archive import unpack_package
+from .archive import StagedPackage, unpack_package
 from .batch_rows import failed_result, install_error, refusal_reason
 from .deactivation import deactivate_plugin, finalize_install_outcome
 from .errors import MissingSettingError
-from .extraction import discard_extraction, discard_if_first_install
+from .extraction import discard_if_first_install
 from .file_drift import refuse_changed_package
 from .installer import PhaseListener, apply_install_deferred
 from .integrity import IntegrityError
+from .staged_install import put_in_place
+from .staging import dropped_on_refusal
 from .user_vars import (
     persist_user_vars,
     refuse_missing_settings,
@@ -26,23 +28,29 @@ from .user_vars import (
 )
 
 
-def _unpacked_for_apply(
-    plugin_root: Path,
-    base_vars: dict[str, str],
-    package_path: Path,
-    user_vars: dict[str, str],
-    notify: PhaseListener,
-) -> tuple[dict, Path, dict[str, str], dict, bool]:
-    """Put one package's files on disk, save the config the user typed with them, and announce the
-    extract phase: everything the apply below needs before it runs a single install phase."""
-    manifest, plugin_dir, file_count, replacing_an_install = unpack_package(
-        plugin_root, package_path)
-    settings = with_declared_defaults(manifest, user_vars)
-    full_vars = with_plugin_venv({**base_vars, **settings}, manifest["name"])
-    persist_user_vars(plugin_dir, settings)
-    extract = phase("extract", "Unpack", [item(f"Extracted {file_count} files", ok=True)])
-    notify(extract)
-    return manifest, plugin_dir, full_vars, extract, replacing_an_install
+def _refused_while_staged(staged: StagedPackage, full_vars: dict[str, str]) -> str | None:
+    """Why the package is declined, checked while it is only staged, or None. A package whose
+    contents belie its manifest, or that arrived without a value it says it needs, is dropped and
+    leaves the installed version exactly as it was."""
+    try:
+        with dropped_on_refusal(staged.staged_dir):
+            refuse_missing_settings(staged.manifest, full_vars)
+            refuse_changed_package(staged.staged_dir, staged.manifest)
+    except (IntegrityError, MissingSettingError) as refused_package:
+        return refusal_reason(refused_package)
+    return None
+
+
+def _put_in_place_contained(
+    staged: StagedPackage, base_vars: dict[str, str], full_vars: dict[str, str],
+) -> dict | str:
+    """The dropped-links phase once the new version is in place, or why it is not: a failure
+    before the swap leaves the installed version where it was and fails only this plugin."""
+    try:
+        with dropped_on_refusal(staged.staged_dir):
+            return put_in_place(staged, base_vars, full_vars)
+    except Exception as exc:  # noqa: BLE001 - one plugin's failed swap must NOT abort the batch
+        return install_error(exc)
 
 
 def apply_one(
@@ -53,31 +61,34 @@ def apply_one(
     notify: PhaseListener,
 ) -> tuple[dict, list[str]]:
     """Apply one package's install, deferring its restart. A failure is contained to this plugin
-    (recover_one's pattern): a raised or failed-phase apply deactivates it and returns a failed
-    result, so the rest of the batch still completes."""
-    manifest, plugin_dir, full_vars, extract, replacing_an_install = _unpacked_for_apply(
-        plugin_root, base_vars, package_path, user_vars, notify,
-    )
-    plugin_id = manifest["name"]
+    (recover_one's pattern): a refused package leaves the installed version as it was, and a raised
+    or failed-phase apply deactivates it; either returns a failed result, so the rest of the batch
+    still completes."""
+    staged = unpack_package(plugin_root, package_path)
+    plugin_id, plugin_dir = staged.manifest["name"], staged.plugin_dir
+    settings = with_declared_defaults(staged.manifest, user_vars)
+    full_vars = with_plugin_venv({**base_vars, **settings}, plugin_id)
+    extract = phase("extract", "Unpack", [item(f"Extracted {staged.file_count} files", ok=True)])
+    notify(extract)
+    refusal = _refused_while_staged(staged, full_vars)
+    if refusal is not None:
+        return failed_result(plugin_id, refusal, [extract]), []
+    retired = _put_in_place_contained(staged, base_vars, full_vars)
+    if isinstance(retired, str):
+        return failed_result(plugin_id, retired, [extract]), []
+    notify(retired)
     try:
-        refuse_missing_settings(manifest, full_vars)
-        refuse_changed_package(plugin_dir, manifest)
+        persist_user_vars(plugin_dir, settings)
         phases, deferred = apply_install_deferred(
-            plugin_root, plugin_dir, manifest, full_vars, notify,
+            plugin_root, plugin_dir, staged.manifest, full_vars, notify,
         )
-    except (IntegrityError, MissingSettingError) as refused_package:
-        # Same cleanup a single install does: a package whose contents belie its manifest, or that
-        # arrived without a value it says it needs, leaves nothing on the printer rather than a
-        # deactivated tree the daemon never applied.
-        discard_extraction(plugin_dir)
-        return failed_result(plugin_id, refusal_reason(refused_package), [extract]), []
     except Exception as exc:  # noqa: BLE001 - one plugin's apply error must NOT abort the batch
         reason = install_error(exc)
         deactivate_plugin(plugin_dir, full_vars, reason)
-        discard_if_first_install(plugin_dir, replacing_an_install)
-        return failed_result(plugin_id, reason, [extract]), []
-    result = _settled_result(plugin_id, plugin_dir, full_vars, [extract, *phases],
-                             replacing_an_install)
+        discard_if_first_install(plugin_dir, staged.replacing_an_install)
+        return failed_result(plugin_id, reason, [extract, retired]), []
+    result = _settled_result(plugin_id, plugin_dir, full_vars, [extract, retired, *phases],
+                             staged.replacing_an_install)
     return result, (deferred if result["ok"] else [])
 
 

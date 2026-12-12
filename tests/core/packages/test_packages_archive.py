@@ -7,13 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from core.packages import archive, members
+from core.packages import archive, members, ownership
 from core.packages.integrity import (
     ESCAPING_MEMBER,
     ESCAPING_PLUGIN_ID,
     UNDECLARED_MEMBER,
     IntegrityError,
 )
+from core.packages.staging import swap_in
 from tests.package_fixtures import package_bytes
 
 MP = pytest.MonkeyPatch
@@ -44,12 +45,12 @@ def test_unpack_package_extracts_and_skips_doc(tmp_path: Path, monkeypatch: MP) 
         {"files/run.sh": "echo hi", "doc/README.md": "# alpha", "doc": ""},
     )
     plugin_root = tmp_path / "plugins"
-    manifest, plugin_dir, file_count, _replacing = archive.unpack_package(plugin_root, package)
-    assert manifest["name"] == "alpha"
-    assert plugin_dir == plugin_root / "alpha"
-    assert (plugin_dir / "files" / "run.sh").read_text() == "echo hi"
-    assert not (plugin_dir / "doc").exists()
-    assert file_count == 2  # manifest.json + files/run.sh, doc/* skipped
+    staged = archive.unpack_package(plugin_root, package)
+    assert staged.manifest["name"] == "alpha"
+    assert staged.plugin_dir == plugin_root / "alpha"
+    assert (staged.staged_dir / "files" / "run.sh").read_text() == "echo hi"
+    assert not (staged.staged_dir / "doc").exists()
+    assert staged.file_count == 2  # manifest.json + files/run.sh, doc/* skipped
 
 
 def test_unpack_package_rejects_archive_without_manifest(tmp_path: Path, monkeypatch: MP) -> None:
@@ -66,14 +67,14 @@ def test_fix_ownership_chmods_without_a_runtime_user(tmp_path: Path) -> None:
     plugin_dir = tmp_path / "alpha"
     plugin_dir.mkdir()
     (plugin_dir / "run.sh").write_text("echo hi")
-    phase = archive.fix_ownership(plugin_dir, "")
+    phase = ownership.fix_ownership(plugin_dir, {}, {})
     assert phase["id"] == "ownership"
     assert all(item["ok"] for item in phase["items"])
 
 
-def test_unpack_replaces_an_existing_file(tmp_path: Path, monkeypatch: MP) -> None:
-    # A reinstall / version switch must replace files already on disk. Overwriting a running binary
-    # in place raises ETXTBSY; _extract_members unlinks first, so extraction always succeeds.
+def test_unpack_leaves_the_installed_file_until_the_swap(tmp_path: Path, monkeypatch: MP) -> None:
+    # A running binary is never written over in place (that raises ETXTBSY): the new version is
+    # unpacked beside it, and the swap puts the new file in its place.
     package = _make_b3(
         tmp_path / "p.b3",
         {"name": "alpha", "version": "1.0", "install": {"start": []}},
@@ -83,7 +84,9 @@ def test_unpack_replaces_an_existing_file(tmp_path: Path, monkeypatch: MP) -> No
     dest = plugin_root / "alpha" / "files" / "bin" / "tool"
     dest.parent.mkdir(parents=True)
     dest.write_text("old")
-    archive.unpack_package(plugin_root, package)
+    staged = archive.unpack_package(plugin_root, package)
+    assert dest.read_text() == "old"
+    swap_in(staged.staged_dir, staged.plugin_dir)
     assert dest.read_text() == "new"
 
 
@@ -127,10 +130,10 @@ def test_unpack_accepts_the_members_a_manifest_cannot_list(tmp_path: Path) -> No
     )
     plugin_root = tmp_path / "plugins"
 
-    _manifest, plugin_dir, _file_count, _replacing = archive.unpack_package(plugin_root, package)
+    staged_dir = archive.unpack_package(plugin_root, package).staged_dir
 
-    assert (plugin_dir / "manifest.json.sig").read_text() == "-----SIG"
-    assert not (plugin_dir / "doc").exists()
+    assert (staged_dir / "manifest.json.sig").read_text() == "-----SIG"
+    assert not (staged_dir / "doc").exists()
 
 
 def test_unpack_refuses_an_absolute_member_before_unlinking_it(tmp_path: Path) -> None:

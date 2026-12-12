@@ -44,11 +44,9 @@ def test_a_torn_sibling_manifest_does_not_stop_an_unrelated_install(tmp_path: Pa
     _plugin_with_a_torn_manifest(plugin_root, "camera")
     _installed_plugin(plugin_root, "spoolman", {"name": "spoolman", "provides": ["spool-tracking"]})
     arriving = {"name": "rfid-ntag", "require": [{"service": "spool-tracking"}]}
-    arriving_dir = _installed_plugin(plugin_root, "rfid-ntag", arriving)
+    _installed_plugin(plugin_root, "rfid-ntag", arriving)
 
-    install_refusals.refuse_unmet_dependencies(plugin_root, arriving_dir, "rfid-ntag", arriving)
-
-    assert arriving_dir.exists()
+    install_refusals.refuse_unmet_dependencies(plugin_root, "rfid-ntag", arriving)
 
 
 def test_a_torn_manifest_declares_no_service(tmp_path: Path) -> None:

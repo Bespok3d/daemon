@@ -12,8 +12,8 @@ from pathlib import Path
 from .. import jinni_client
 from ..intent import normalize_install
 from ..safety import OperationKind
-from .archive import fix_ownership
 from .manifest import manifest_at
+from .ownership import fix_ownership
 from .plugin_dir import contained_plugin_dir
 from .print_guard import guard_no_print_during_restart
 from .recovery import op_context, restart_phases
@@ -53,7 +53,7 @@ def run_reconfigure(
     ctx = op_context(OperationKind.RECONFIGURE, manifest)
     phases = [
         render_templates(inst.get("templates", []), plugin_dir, full_vars),
-        fix_ownership(plugin_dir, full_vars.get("RUNTIME_USER", "")),
+        fix_ownership(plugin_dir, manifest, full_vars),
         start_phase,
     ]
     phases.extend(restart_phases(plugin_root, deferred, full_vars, ctx))

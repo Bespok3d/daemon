@@ -13,18 +13,19 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
-from .archive import fix_ownership
 from .damaged_zip import member_sha256, opened_restore_zip
 from .extraction import write_members
 from .file_drift import verifiable_files
 from .integrity import CHECKSUM_MISMATCH, ESCAPING_MEMBER, UNDECLARED_MEMBER, IntegrityError
 from .members import lands_inside, walks_only_down
+from .ownership import fix_ownership
 from .print_guard import guard_no_print
 from .unpacked_size import refuse_package_that_does_not_fit
+from .user_vars import load_user_vars, with_plugin_venv
 
 
 def restore_files(
-    plugin_dir: Path, installed_manifest: dict, restore_archive: BinaryIO, runtime_user: str,
+    plugin_dir: Path, installed_manifest: dict, restore_archive: BinaryIO, vars: dict[str, str],
 ) -> list[str]:
     """Write the zip's files over the plugin's own and return their paths, or refuse the zip
     whole."""
@@ -35,19 +36,26 @@ def restore_files(
         # every member to hash it.
         refuse_package_that_does_not_fit(restore_zip, plugin_dir, members)
         _refuse_unsigned_members(restore_zip, plugin_dir, members, installed_manifest)
-        _write_owned_by_runtime_user(restore_zip, plugin_dir, members, runtime_user)
+        plugin_vars = with_plugin_venv({**vars, **load_user_vars(plugin_dir)}, plugin_dir.name)
+        _write_owned_by_runtime_user(
+            restore_zip, plugin_dir, members, installed_manifest, plugin_vars,
+        )
     return members
 
 
 def _write_owned_by_runtime_user(
-    restore_zip: zipfile.ZipFile, plugin_dir: Path, members: list[str], runtime_user: str,
+    restore_zip: zipfile.ZipFile,
+    plugin_dir: Path,
+    members: list[str],
+    installed_manifest: dict,
+    plugin_vars: dict[str, str],
 ) -> None:
     """The ownership fix runs even when a write fails part way: the files already written are
     root's until it does, and the plugin cannot read them."""
     try:
         write_members(restore_zip, plugin_dir, members)
     finally:
-        ownership = fix_ownership(plugin_dir, runtime_user)
+        ownership = fix_ownership(plugin_dir, installed_manifest, plugin_vars)
     if not ownership["ok"]:
         raise RuntimeError(f"the restored files of {plugin_dir.name} kept the wrong permissions")
 

@@ -52,6 +52,7 @@ def _remove_one(plugin_dir: Path, vars: dict[str, str]) -> None:
     manifest = readable_manifest(plugin_dir)
     if manifest is None:
         restore_originals_without_manifest(plugin_dir)
+        remove_plugin_symlinks([], plugin_dir, vars)
     else:
         _uninstall_from_manifest(plugin_dir, manifest, vars)
     remove_plugin_site_links(plugin_dir, vars)

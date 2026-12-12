@@ -23,7 +23,7 @@ from tests.core.packages.fake_changed_plugin import (
 )
 
 
-def _failing_ownership(plugin_dir: Path, runtime_user: str) -> dict:
+def _failing_ownership(plugin_dir: Path, _manifest: dict, _vars: dict[str, str]) -> dict:
     return phase("ownership", "Permissions", [item("chown -R lava spoolman", ok=False)])
 
 
@@ -33,7 +33,7 @@ class _RecordingOwnership:
     def __init__(self) -> None:
         self.fixed_dirs: list[Path] = []
 
-    def __call__(self, plugin_dir: Path, runtime_user: str) -> dict:
+    def __call__(self, plugin_dir: Path, _manifest: dict, _vars: dict[str, str]) -> dict:
         self.fixed_dirs.append(plugin_dir)
         return phase("ownership", "Permissions", [item("chmod -R 755 spoolman", ok=True)])
 

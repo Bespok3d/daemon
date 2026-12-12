@@ -18,6 +18,8 @@ from pathlib import Path
 
 WIRING_RECORD = "wiring.json"
 RESTORE_ACTION = "restore"
+UNLINK_ACTION = "unlink"
+LINK_BACKUPS_DIR = "symlink_orig"
 
 
 def _undo_steps(plugin_dir: Path) -> list[dict]:
@@ -36,12 +38,35 @@ def written_files(plugin_dir: Path) -> set[str]:
             if step.get("action") == RESTORE_ACTION and step.get("path")}
 
 
+def recorded_links(plugin_dir: Path) -> set[str]:
+    """Every printer path the jinni recorded wiring a link at for this plugin: a link it only has
+    to drop, or one it moved a stock original aside for. A patched file's step keeps its original
+    elsewhere and is not a link."""
+    return {str(step["path"]) for step in _undo_steps(plugin_dir)
+            if step.get("path") and _is_link_step(step)}
+
+
+def _is_link_step(step: dict) -> bool:
+    if step.get("action") == UNLINK_ACTION:
+        return True
+    return step.get("action") == RESTORE_ACTION and _backup_folder(step) == LINK_BACKUPS_DIR
+
+
+def _backup_folder(step: dict) -> str:
+    return Path(str(step.get("backup", ""))).parent.name
+
+
 def forget_written_file(plugin_dir: Path, target: str) -> None:
     """Drop one file's undo step. Called when another plugin takes the file over: this plugin no
     longer holds its original, so a record still claiming it can be restored from here would send
     the off-host escape hatch to a copy that is gone."""
+    forget_recorded_paths(plugin_dir, {target})
+
+
+def forget_recorded_paths(plugin_dir: Path, paths: set[str]) -> None:
+    """Drop the undo steps of paths this plugin no longer holds anything at."""
     record = plugin_dir / WIRING_RECORD
-    if not record.is_file():
+    if not record.is_file() or not paths:
         return
-    kept = [step for step in _undo_steps(plugin_dir) if step.get("path") != target]
+    kept = [step for step in _undo_steps(plugin_dir) if step.get("path") not in paths]
     record.write_text(json.dumps({"reversions": kept}, indent=2))

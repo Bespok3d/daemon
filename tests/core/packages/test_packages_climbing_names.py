@@ -75,7 +75,7 @@ def test_a_restore_of_a_climbing_path_is_refused_before_it_writes_through_a_link
     archive_path = fake_changed_plugin.zip_of(tmp_path, {_CLIMBING_BACK: _CLIMBING_BYTES})
 
     with pytest.raises(IntegrityError) as refusal, archive_path.open("rb") as restore_archive:
-        restore.restore_files(plugin_dir, installed_manifest, restore_archive, "")
+        restore.restore_files(plugin_dir, installed_manifest, restore_archive, {})
 
     assert (refusal.value.reason, refusal.value.paths) == (ESCAPING_MEMBER, [_CLIMBING_BACK])
     assert outside_file.read_bytes() == _OUTSIDE_BYTES

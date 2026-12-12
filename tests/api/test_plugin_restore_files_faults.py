@@ -24,13 +24,13 @@ from tests.api.fake_spoolman_files import (
 pytestmark = pytest.mark.usefixtures("daemon_acl")
 
 
-def _ownership_fixed(plugin_dir: Path, runtime_user: str) -> dict:
-    chown = item(f"chown -R {runtime_user} {plugin_dir.name}", ok=True)
+def _ownership_fixed(plugin_dir: Path, _manifest: dict, _vars: dict[str, str]) -> dict:
+    chown = item(f"chown -R lava {plugin_dir.name}", ok=True)
     return phase("ownership", "Permissions", [chown])
 
 
-def _ownership_not_fixed(plugin_dir: Path, runtime_user: str) -> dict:
-    chown = item(f"chown -R {runtime_user} {plugin_dir.name}", ok=False)
+def _ownership_not_fixed(plugin_dir: Path, _manifest: dict, _vars: dict[str, str]) -> dict:
+    chown = item(f"chown -R lava {plugin_dir.name}", ok=False)
     return phase("ownership", "Permissions", [chown])
 
 

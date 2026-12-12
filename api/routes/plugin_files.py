@@ -101,5 +101,5 @@ def _restore_or_raise(
 def _restore_upload(
     plugin_dir: Path, installed_manifest: dict, upload_stream: BinaryIO,
 ) -> list[str]:
-    runtime_user = jinni_client.paths().get("RUNTIME_USER", "")
-    return packages.restore_files(plugin_dir, installed_manifest, upload_stream, runtime_user)
+    device_vars = jinni_client.paths()
+    return packages.restore_files(plugin_dir, installed_manifest, upload_stream, device_vars)

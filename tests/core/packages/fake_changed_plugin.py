@@ -56,4 +56,4 @@ def zip_of(tmp_path: Path, members: dict[str, bytes]) -> Path:
 
 def restore_from(plugin_dir: Path, archive_path: Path) -> list[str]:
     with archive_path.open("rb") as restore_archive:
-        return restore.restore_files(plugin_dir, INSTALLED_MANIFEST, restore_archive, "")
+        return restore.restore_files(plugin_dir, INSTALLED_MANIFEST, restore_archive, {})

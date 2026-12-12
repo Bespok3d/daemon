@@ -24,11 +24,10 @@ def test_a_left_out_render_target_does_not_refuse_the_package(tmp_path: Path) ->
         package.writestr("manifest.json", json.dumps(rendering_manifest))
         package.writestr(template, "port = {port}\n")
 
-    _manifest_read, plugin_dir, _count, _replacing = archive.unpack_package(
-        tmp_path / "plugins", package_path)
+    staged_dir = archive.unpack_package(tmp_path / "plugins", package_path).staged_dir
 
-    assert (plugin_dir / template).is_file()
-    assert not (plugin_dir / rendered).exists()
+    assert (staged_dir / template).is_file()
+    assert not (staged_dir / rendered).exists()
 
 
 def test_left_out_docs_do_not_refuse_a_first_install(tmp_path: Path) -> None:
@@ -41,7 +40,6 @@ def test_left_out_docs_do_not_refuse_a_first_install(tmp_path: Path) -> None:
         package.writestr(KEPT, KEPT_BYTES)
         package.writestr(CHANGED, "v1.0\n")
 
-    _manifest_read, plugin_dir, _count, _replacing = archive.unpack_package(
-        tmp_path / "plugins", package_path)
+    staged_dir = archive.unpack_package(tmp_path / "plugins", package_path).staged_dir
 
-    assert (plugin_dir / KEPT).read_bytes() == KEPT_BYTES
+    assert (staged_dir / KEPT).read_bytes() == KEPT_BYTES

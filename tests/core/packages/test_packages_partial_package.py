@@ -16,6 +16,7 @@ import pytest
 
 from core.packages import archive, own_file
 from core.packages.integrity import MISSING_MEMBER, IntegrityError
+from core.packages.staging import swap_in
 from tests.core.packages.fake_partial_package import (
     CHANGED,
     KEPT,
@@ -35,13 +36,13 @@ def _unreadable(kept_stream: BufferedReader) -> str:
 def test_an_update_may_leave_out_a_file_the_printer_holds_as_signed(tmp_path: Path) -> None:
     plugin_dir = installed(tmp_path, KEPT_BYTES)
 
-    _manifest_read, _dir, file_count, replacing = archive.unpack_package(
-        tmp_path, partial_package(tmp_path, "2.0"))
+    staged = archive.unpack_package(tmp_path, partial_package(tmp_path, "2.0"))
+    swap_in(staged.staged_dir, staged.plugin_dir)
 
     assert (plugin_dir / CHANGED).read_text() == "v2.0\n"
     assert (plugin_dir / KEPT).read_bytes() == KEPT_BYTES
     assert (plugin_dir / "user_vars.json").read_text() == '{"port": "7912"}'
-    assert (file_count, replacing) == (2, True)
+    assert (staged.file_count, staged.replacing_an_install) == (2, True)
 
 
 def test_a_left_out_file_that_differs_refuses_the_update_before_a_byte_is_written(

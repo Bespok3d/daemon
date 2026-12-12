@@ -29,8 +29,8 @@ _LOCAL_HEADER_SIZE = 30
 _RESERVED_DEFLATE_BLOCK = 0xFF
 
 
-def _ownership_fixed(plugin_dir: Path, runtime_user: str) -> dict:
-    chown = item(f"chown -R {runtime_user} {plugin_dir.name}", ok=True)
+def _ownership_fixed(plugin_dir: Path, _manifest: dict, _vars: dict[str, str]) -> dict:
+    chown = item(f"chown -R lava {plugin_dir.name}", ok=True)
     return phase("ownership", "Permissions", [chown])
 
 

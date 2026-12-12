@@ -18,18 +18,13 @@ from .. import jinni_client
 from ..intent import normalize_install
 from ..results import item, phase
 from ..safety import OperationKind
-from .archive import fix_ownership, unpack_package
+from .archive import StagedPackage, unpack_package
 from .deactivation import finalize_install_outcome
 from .extraction import discard_if_first_install
 from .file_drift import refuse_changed_package
-from .install_refusals import (
-    refuse_and_discard,
-    refuse_unmet_dependencies,
-    refuse_unsafe_placements,
-    refuse_unset_settings,
-)
-from .integrity import IntegrityError
+from .install_refusals import refuse_unmet_dependencies, refuse_unsafe_placements
 from .kmodules import generate_module_loaders, load_modules
+from .ownership import fix_ownership
 from .pair_guard import guard_compatible_pair
 from .patch_ownership import ownership_phases
 from .patches import apply_patches
@@ -37,10 +32,13 @@ from .placement import apply_modes, create_dirs, create_symlinks
 from .python_deps import provision_deps_phases
 from .recovery import op_context, restart_phases
 from .services import generate_service_scripts
+from .staged_install import put_in_place
+from .staging import dropped_on_refusal
 from .start_commands import run_plugin_start_commands
 from .templates import render_templates
 from .user_vars import (
     persist_user_vars,
+    refuse_missing_settings,
     with_declared_defaults,
     with_plugin_venv,
 )
@@ -86,7 +84,7 @@ def apply_install_deferred(
         return phases, []
     phases.extend([
         _emit(apply_patches(inst["patches"], plugin_dir, vars), notify),
-        _emit(fix_ownership(plugin_dir, vars.get("RUNTIME_USER", "")), notify),
+        _emit(fix_ownership(plugin_dir, manifest, vars), notify),
         _emit(load_modules(inst["module_loads"], inst["module_load_names"], vars), notify),
     ])
     phases.extend(_emit(dep_phase, notify) for dep_phase in provision_deps_phases(plugin_root, plugin_dir, vars))  # noqa: E501
@@ -119,26 +117,32 @@ def run_install(
     on_phase: PhaseListener | None = None,
 ) -> tuple[str, list[dict]]:
     guard_compatible_pair()
-    manifest, plugin_dir, file_count, replacing_an_install = unpack_package(
-        plugin_root, package_path)
+    staged = unpack_package(plugin_root, package_path)
+    manifest = staged.manifest
     plugin_id: str = manifest["name"]
-    refuse_unmet_dependencies(plugin_root, plugin_dir, plugin_id, manifest)
-    refuse_unsafe_placements(plugin_root, plugin_dir, plugin_id, manifest)
+    with dropped_on_refusal(staged.staged_dir):
+        settings = with_declared_defaults(manifest, user_vars or {})
+        full_vars = with_plugin_venv({**vars, **settings}, plugin_id)
+        _refuse_staged(plugin_root, staged, full_vars)
+        retired = put_in_place(staged, vars, full_vars)
+    persist_user_vars(staged.plugin_dir, settings)
 
     notify = on_phase or _noop_phase
-    extract_items = [item(f"Extracted {file_count} files", ok=True)]
+    extract_items = [item(f"Extracted {staged.file_count} files", ok=True)]
     log: list[dict] = [_emit(phase("extract", "Unpack", extract_items), notify)]
-
-    settings = with_declared_defaults(manifest, user_vars or {})
-    full_vars = with_plugin_venv({**vars, **settings}, plugin_id)
-    refuse_unset_settings(plugin_dir, manifest, full_vars)
-    persist_user_vars(plugin_dir, settings)
-    try:
-        refuse_changed_package(plugin_dir, manifest)
-        log.extend(_install_apply_phases(plugin_root, plugin_dir, manifest, full_vars, notify))
-    except IntegrityError as tampered_package:
-        refuse_and_discard(plugin_dir, tampered_package)
-    finalize_install_outcome(plugin_dir, full_vars, log)
+    log.append(_emit(retired, notify))
+    log.extend(_install_apply_phases(plugin_root, staged.plugin_dir, manifest, full_vars, notify))
+    finalize_install_outcome(staged.plugin_dir, full_vars, log)
     if not all(logged_phase["ok"] for logged_phase in log):
-        discard_if_first_install(plugin_dir, replacing_an_install)
+        discard_if_first_install(staged.plugin_dir, staged.replacing_an_install)
     return plugin_id, log
+
+
+def _refuse_staged(plugin_root: Path, staged: StagedPackage, full_vars: dict[str, str]) -> None:
+    """Every reason to decline the package, checked while it is only staged: a refusal then leaves
+    the installed version, its settings and its links exactly as they were."""
+    plugin_id: str = staged.manifest["name"]
+    refuse_unmet_dependencies(plugin_root, plugin_id, staged.manifest)
+    refuse_unsafe_placements(plugin_root, plugin_id, staged.manifest)
+    refuse_missing_settings(staged.manifest, full_vars)
+    refuse_changed_package(staged.staged_dir, staged.manifest)

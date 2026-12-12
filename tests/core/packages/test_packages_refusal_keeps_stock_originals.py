@@ -2,11 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What a package refused AFTER it was unpacked leaves on the printer.
 
-Some refusals can only be decided once the package is on disk, and taking that extraction back off
-is what keeps the daemon from reporting a plugin it never applied. A new version is unpacked into
-the directory the working version already lives in, and that directory holds the only copies of the
-stock files the working version patched. Taking those away with the rest costs the printer its way
-back to stock for good, so they are the one thing a refusal keeps.
+Some refusals can only be decided once the package is on disk. A new version is unpacked into a
+folder of its own beside the working version, so a refusal drops only that folder: the working
+version, its settings and the only copies of the stock files it patched all stay as they were.
 
 The fixture printer is fake throughout: made-up plugin ids and made-up device paths under tmp_path.
 """
@@ -53,7 +51,7 @@ def test_an_update_refused_after_it_is_unpacked_keeps_the_working_stock_original
     assert result["ok"] is False
     assert "SPOOLMAN_SERVER" in result["reason"]
     assert (installed / "patches_orig" / "printer.cfg").read_text() == "stock printer config\n"
-    assert not (installed / "manifest.json").exists()
+    assert (installed / "manifest.json").read_text() == '{"name": "spoolman", "version": "0.1.0"}'
     assert deferred == []
 
 
