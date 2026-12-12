@@ -40,6 +40,22 @@ The printer's Bespok3d service no longer starts without its security certificate
 started without encryption, which the app never accepted anyway. Setting the printer up again from
 the app makes a new certificate.
 
+A plugin update that is refused, or fails while unpacking, no longer deletes the plugin you had. The
+new version is now checked on the side first, and only takes the old one's place once nothing
+refuses it. Until then the old version, its settings and its data stay exactly as they were.
+
+Updating a plugin now removes what the new version no longer ships: links into your printer's
+config, old files, startup scripts and their autostart links. A printer file a dropped link had
+covered comes back as it was. Switching a plugin off or removing it now also removes every link
+the printer recorded for it, not only the ones its manifest still lists.
+
+A plugin's data folders now belong to the user the plugin runs as, so its service can write its
+own data. Folders an older install left behind are fixed too.
+
+A plugin's startup scripts now belong to root, and the plugin itself can no longer change them, so
+it cannot change what the printer runs at boot. This holds after every install, update, settings
+change, file restore and recovery after a firmware update.
+
 ## 0.15.0
 
 The printer now tells the app the fingerprint of each installed plugin's package, so a plugin

@@ -76,26 +76,62 @@ than blocked on a dependency graph.
 
 ## What a refused update does not touch
 
-**A refusal decided before the package is opened touches nothing at all.** The installed plugin, its
-placed files, the settings the user typed and its kept stock originals under `patches_orig/` are
-exactly as they were. That is every batch-level refusal (conflict, unmet requirement), both version
-floors, the print guard and the size check, and it is what the three update tests above assert.
+**A package is never unpacked over the installed version.** It is unpacked into a staging folder
+beside the plugin root (`core/packages/staging.py`), with the installed version's own state (the
+settings the user typed, the data the plugin saved in its folder, the stock originals under
+`patches_orig/` and `symlink_orig/`) hard-linked across (`core/packages/carry.py`). Every check runs
+on that staged copy. What the installed version shipped and the new one no longer lists is not
+carried, and neither are boot scripts and rendered templates: the install writes those again.
 
-**A refusal decided after extraction takes the extraction back off the printer**
-(`discard_extraction()`). Otherwise `/capabilities` would report a plugin the daemon never applied.
-It keeps one thing back: the stock originals under `patches_orig/`. Their being there is what says
-the package was unpacked over a version already on the printer, and they are the only copy of the
-files that version patched, so taking them too would cost the printer its way back to stock for
-good. A first install has none, so its refusal still leaves nothing behind. The unbaked-dependencies
-refusal keeps the whole directory when it is replacing an existing install, because the settings the
-user typed live there too.
+**Any refusal or failure before the swap drops the staged copy and nothing else**
+(`dropped_on_refusal()`). That is every refusal in the table above, a write that fails part way
+through, and a required setting left empty. The installed version, its placed files, its settings
+and its stock originals stay exactly as they were, and the settings are saved only after the swap.
+A first install has nothing installed to keep, so its refusal leaves nothing behind.
 
-**A write that fails part way through is taken back the same way** (`extract_or_discard()` in
-`core/packages/extraction.py`). The size check reads the sizes the zip DECLARES, so a member whose
-compressed stream really holds far more than that passes every check and only fails once it is being
-written; a full disk does the same whatever the package declared. A first install has its part written
-tree removed; a version replacing one already installed keeps the directory, for the same reason the
-unbaked-dependencies refusal does.
+**The swap is two renames on the same disk** (`swap_in()`): the installed folder moves aside, the
+staged one takes its name. If the second rename fails, the installed folder is put back. A swap cut
+short by a power loss is healed by the next install of that plugin.
+
+A failure in the install phases after the swap (a failing start command, for example) switches the
+new version off as before; the old version is gone by then.
+
+Guarded by `tests/core/packages/test_update_refusal_keeps_installed_version.py`.
+
+## What an update takes off the printer
+
+The new version's install places everything it lists. Before the swap,
+`core/packages/staged_install.py` works out what the installed version placed and the new one does
+not, and takes it off:
+
+- a service the new version dropped is stopped while its files are still there;
+- a link or an autostart link the new version dropped is unwired through the jinni, which puts back
+  the stock file it moved aside, and its step leaves `wiring.json`;
+- a link `wiring.json` records and the old manifest no longer lists goes the same way.
+
+A link another plugin has taken over since is left alone. Deactivate and uninstall go by the
+manifest and by `wiring.json` together, so a recorded link is removed even when the manifest no
+longer lists it or cannot be read.
+
+Guarded by `tests/core/packages/test_update_drops_what_the_new_version_dropped.py`.
+
+## Who owns what a plugin places
+
+Install, update, batch update, reconfigure, file restore and recovery after OTA all end in
+`fix_ownership()` (`core/packages/ownership.py`):
+
+- the plugin's files go to the runtime user (`RUNTIME_USER`, `lava` on the U1);
+- every `install.data` folder (`$BESPOK3D/var/lib/<name>`) goes to the runtime user, including one an
+  older install left as root's;
+- every boot script, and every folder from the plugin folder down to it, stays root's with mode 755
+  (`core/packages/root_only.py`). Root runs those scripts at every boot, so the runtime user must not
+  be able to change one, nor rename it away from a folder it owns.
+
+The walk never follows a link and refuses a folder swapped for one. A boot script is written as a
+new file, never over an existing one, the same way through the older-jinni fallback
+(`core/jinni_client/services_sysv.py`).
+
+Guarded by `tests/core/packages/test_plugin_ownership.py` and `tests/core/packages/test_root_only.py`.
 
 ## A plugin whose manifest cannot be read
 
