@@ -786,7 +786,7 @@ async def test_plugin_config_returns_the_persisted_user_vars(
     _seed_installed_plugin(tmp_path, "spoolman", {"SPOOLMAN_SERVER": "http://spoolman.example:7912"})
     response = await client.get("/plugins/spoolman/config")
     assert response.status_code == 200
-    assert response.json() == {"vars": {"SPOOLMAN_SERVER": "http://spoolman.example:7912"}}
+    assert response.json()["vars"] == {"SPOOLMAN_SERVER": "http://spoolman.example:7912"}
 
 
 async def test_plugin_config_is_empty_for_a_var_less_plugin(
@@ -796,7 +796,42 @@ async def test_plugin_config_is_empty_for_a_var_less_plugin(
     _seed_installed_plugin(tmp_path, "cpu-temp")
     response = await client.get("/plugins/cpu-temp/config")
     assert response.status_code == 200
-    assert response.json() == {"vars": {}}
+    assert response.json() == {"vars": {}, "declared_settings": []}
+
+
+async def test_plugin_config_lists_the_settings_the_installed_version_declares(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # An optional setting with no default holds no value until the user types one, so only this
+    # list tells the app that the installed version already knew it.
+    monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
+    plugin_dir = tmp_path / "spoolman"
+    plugin_dir.mkdir()
+    (plugin_dir / "manifest.json").write_text(json.dumps({
+        "name": "spoolman",
+        "config": [{"key": "SPOOLMAN_SERVER", "required": True}, {"key": "SPOOL_NOTE"}],
+        "requires": {"variables": [{"name": "SPOOLMAN_SERVER", "required": True},
+                                   {"name": "SYNC_RATE", "default": 5}]},
+    }))
+
+    response = await client.get("/plugins/spoolman/config")
+
+    assert response.json() == {
+        "vars": {}, "declared_settings": ["SPOOLMAN_SERVER", "SPOOL_NOTE", "SYNC_RATE"],
+    }
+
+
+async def test_plugin_config_lists_no_settings_when_the_manifest_is_unreadable(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
+    plugin_dir = tmp_path / "spoolman"
+    plugin_dir.mkdir()
+    (plugin_dir / "manifest.json").write_text("{half written")
+
+    response = await client.get("/plugins/spoolman/config")
+
+    assert response.json() == {"vars": {}, "declared_settings": None}
 
 
 async def test_plugin_config_returns_404_for_an_unknown_plugin(

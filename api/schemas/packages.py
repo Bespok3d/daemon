@@ -57,6 +57,14 @@ class PluginConfigResponse(BaseModel):
         default_factory=dict,
         description="The plugin's persisted install-time user variables, empty if it took none",
     )
+    declared_settings: list[str] | None = Field(
+        default=None,
+        description=(
+            "The setting names the installed version declares (its config fields and its "
+            "requires.variables), so a setting the catalog offers that is not here is one a newer "
+            "version added; null when the installed manifest cannot be read"
+        ),
+    )
 
 
 class PluginRecoveryResult(BaseModel):

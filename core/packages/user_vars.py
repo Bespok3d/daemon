@@ -94,6 +94,13 @@ def with_plugin_venv(vars: dict[str, str], plugin_id: str) -> dict[str, str]:
     return {**vars, python_env.PLUGIN_VENV_VAR: str(contained_plugin_dir(venv_root, plugin_id))}
 
 
+def declared_setting_names(manifest: dict) -> list[str]:
+    """Every setting name this version of the plugin knows: its config fields and its variables."""
+    field_keys = {field["key"] for field in named_setting_fields(manifest)}
+    variable_names = {spec["name"] for spec in named_variables(manifest)}
+    return sorted(field_keys | variable_names)
+
+
 def _user_setting_defaults(manifest: dict) -> dict[str, str]:
     # A required setting's default counts like any other: the app's form starts from it, so an op
     # with no form gets the same value. Only a required setting that starts empty is refused.

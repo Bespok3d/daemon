@@ -94,6 +94,10 @@ versions of its files or a section that is not a list, is now refused in plain w
 is written, instead of failing with an error. Installed together with other plugins, only it and the
 plugins that need it are left out.
 
+When the app asks for a plugin's saved settings, the printer now also says which settings the
+installed version of that plugin knows. The app uses it to ask only for settings that are really new
+in an update.
+
 The check that the daemon still answers in the shape the app expects now reads the one shared
 sample from the published contract package, instead of a copy kept in this repo and another in the
 app.

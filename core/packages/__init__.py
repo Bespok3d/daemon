@@ -69,6 +69,7 @@ from .uninstaller import run_uninstall
 from .updater import run_update_batch
 from .user_vars import (
     USER_VARS_FILE,  # noqa: F401  re-export for tests
+    declared_setting_names,  # noqa: F401  re-export for api.routes
     load_user_vars,  # noqa: F401  re-export for api.routes
     user_vars_as_text,  # noqa: F401  re-export for api.routes
     validate_user_vars,  # noqa: F401  re-export for api.routes
