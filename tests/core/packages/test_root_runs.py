@@ -87,6 +87,20 @@ def test_root_runs_the_files_of_a_plugin_a_setting_links_into_a_system_folder() 
     assert not root_runs_plugin_files(manifest, {"RULES_FOLDER": "/home/lava/rules"}, set())
 
 
+def test_a_setting_named_like_the_bespok3d_folder_does_not_hide_a_system_folder() -> None:
+    manifest = _linking_to("/usr/bin/tool")
+
+    assert root_runs_plugin_files(manifest, U1_LAYOUT, set(), {"BESPOK3D": "/"})
+    assert root_runs_plugin_files(manifest, U1_LAYOUT, set(), {"BESPOK3D": ""})
+
+
+def test_a_bespok3d_folder_inside_a_system_folder_keeps_its_links_root_s() -> None:
+    layout_in_usr = {"BESPOK3D": "/usr/data/x/../bespok3d"}
+
+    assert root_runs_plugin_files(_linking_to("/usr/data/bespok3d/plugins/x"), layout_in_usr, set())
+    assert root_runs_plugin_files(_linking_to("/usr/data/bespok3d/etc"), layout_in_usr, set())
+
+
 @pytest.mark.parametrize("manifest", [
     {},
     {"install": KLIPPER_ONLY, "stop": []},
