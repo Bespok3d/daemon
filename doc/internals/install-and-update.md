@@ -47,6 +47,9 @@ Today the set holds one name, `migrate-patch`.
 
 ## Every refusal
 
+A single op answers a `PlacementError` with 409 `placement` and its `message`, the same sentence a
+batch row carries as its reason.
+
 | Refused when | Error | Where | Runs |
 | --- | --- | --- | --- |
 | A print is running or paused and the op needs a blocked action | `BlockedActionError` | `print_guard.py` | before extraction |
@@ -62,6 +65,7 @@ Today the set holds one name, `migrate-patch`.
 | The package places a file where an installed plugin, or one picked earlier in the same batch, already places one (same placement class and file name, on any variant) | `ConflictError` | `placement_refusals.py`, used by `batch_refusals.py` and `install_refusals.py` | batch: before extraction |
 | The package's `permissions` list leaves out a class it places or instruments (on any variant), `managed-service` while it declares a `service`, or `restart` while it declares a `restart`. Recovery after a firmware update never runs it, so an installed plugin is not switched off by it | `PlacementError` | `permission_refusal.py`, used by `archive.py` (every unpack) and `batch_refusals.py` (before a batch starts) | before extraction |
 | The package places a web interface module (`ui-module`) on a printer whose adapter does not advertise `ui-modules`, or under a name other than `{plugin-id}.mjs` | `PlacementError` | `placement_refusals.py`, used by `batch_refusals.py` and `install_refusals.py` | batch: before extraction |
+| A place or instrument entry's `variants` is not a list of variants (text, a single object, or a list holding anything else). In a batch only that plugin is refused, and the plugins in it that need it are left out | `PlacementError` | `variant_refusal.py`, used by `archive.py` (every unpack, before the print guard) and `batch_refusals.py` (before a batch starts) | before extraction |
 | A service declares a `runas` class other than `root` that the printer's adapter does not advertise as `runas:<class>` | `PlacementError` | `runas_refusal.py`, used by `batch_refusals.py` and `install_refusals.py` | batch: before extraction |
 | A service the package requires is provided by nothing installed and by no sibling in the batch | `RequirementError` | `batch_refusals.py`, `install_refusals.py` | batch: before extraction |
 | A setting the manifest marks required arrived with no value and has no default (a single op answers 409 `missing_setting` with the names; a batch row's reason is `missing_setting: ` then the names as a JSON list, both spelled by bespok3d-contract) | `MissingSettingError` | `user_vars.py` | after extraction |

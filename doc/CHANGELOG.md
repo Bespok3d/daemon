@@ -11,6 +11,13 @@ A plugin must now ask permission for every kind of file it adds or changes, a se
 restart it needs. A plugin that does more than it asks for is refused before anything is written. A
 plugin already on the printer is never switched off by this after a firmware update.
 
+When the printer refuses a plugin because of where it would put its files, the app now shows the
+reason in plain words, like any other refusal, instead of a general error.
+
+A plugin with a broken list of printer-specific versions of its files is now refused in plain words
+before anything is written, instead of failing with an error. Installed together with other plugins,
+only it and the plugins that need it are left out.
+
 The check that the daemon still answers in the shape the app expects now reads the one shared
 sample from the published contract package, instead of a copy kept in this repo and another in the
 app.

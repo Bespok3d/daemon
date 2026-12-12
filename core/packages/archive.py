@@ -41,6 +41,7 @@ from .plugin_dir import contained_plugin_dir
 from .print_guard import guard_no_print_during_restart
 from .staged_update.staging import dropped_on_refusal, fresh_staged_dir
 from .unpacked_size import refuse_package_that_does_not_fit
+from .variant_refusal import refuse_broken_variant_lists
 
 
 def read_manifest(package_path: Path) -> dict:
@@ -88,11 +89,13 @@ def unpack_package(plugin_root: Path, package_path: Path) -> StagedPackage:
             raise ValueError("missing manifest.json")
         manifest = json.loads(package_zip.read("manifest.json"))
         guard_daemon_reaches_the_package_floor(manifest)
-        guard_no_print_during_restart(manifest)
         # Checked before anything is measured against the plugin dir: the package names that
         # directory, so a name carrying a path would relocate the extraction and every member would
         # then land "inside" the relocated root.
         plugin_dir = contained_plugin_dir(plugin_root, manifest.get("name"))
+        # Before the print guard, which reads the variant lists to find the commands it gates.
+        refuse_broken_variant_lists(plugin_dir.name, manifest)
+        guard_no_print_during_restart(manifest)
         members = [name for name in package_zip.namelist() if not is_doc_member(name)]
         _refuse_uncontained_package(
             plugin_dir, package_zip.namelist(), members, manifest.get("files", []),

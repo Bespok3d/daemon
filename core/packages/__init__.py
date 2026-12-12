@@ -32,6 +32,7 @@ from .errors import (
     IncompatiblePairError,  # noqa: F401  re-export for api.routes
     MissingSettingError,  # noqa: F401  re-export for api.routes
     NeedsFullRecoverError,  # noqa: F401  re-export for api.routes
+    PlacementError,  # noqa: F401  re-export for api.routes
     RequirementError,  # noqa: F401  re-export for api.routes
 )
 from .file_drift import file_hashes  # noqa: F401  re-export for api.routes

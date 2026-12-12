@@ -4,7 +4,9 @@
 
 A refusal is not a bad request and not a daemon fault: the package was understood and rejected, so
 every refusal shares one status and is told apart by the `error` discriminator. The daemon relays a
-reason as a TOKEN and never as prose (ADR-0037); the client owns the wording the user reads.
+reason as a TOKEN and never as prose (ADR-0037); the client owns the wording the user reads. The one
+exception is a placement refusal: it carries the sentence the user is shown, the same sentence a
+batch row carries for that plugin, because each one names what the plugin's maker has to fix.
 """
 
 from typing import cast
@@ -19,6 +21,7 @@ REFUSALS = (
     packages.RequirementError,
     packages.MissingSettingError,
     packages.IntegrityError,
+    packages.PlacementError,
 )
 
 
@@ -46,10 +49,13 @@ def refusal_detail(refusal: Exception) -> dict:
 
 
 def _package_refusal_detail(refusal: Exception) -> dict:
-    """The refusals about the package itself: what it would block, whether its bytes are what it
-    claims, and the three that each name a plugin and a list it fell down on."""
+    """The refusals about the package itself: what it would block, what it would place that the
+    printer does not accept, whether its bytes are what it claims, and the three that each name a
+    plugin and a list it fell down on."""
     if isinstance(refusal, packages.BlockedActionError):
         return {"error": "blocked", "blocked_actions": refusal.blocked}
+    if isinstance(refusal, packages.PlacementError):
+        return {"error": "placement", "message": str(refusal)}
     if isinstance(refusal, packages.IntegrityError):
         return {
             "error": "integrity", "plugin_id": refusal.plugin_id,
@@ -69,7 +75,8 @@ def _named_list_detail(refusal: Exception) -> dict:
 
 def detail_text(detail: object) -> str:
     """A failed install's HTTPException detail is a plain string for most errors and a dict for a
-    refusal; flatten either into a single line for the progress feed's terminal event."""
-    if isinstance(detail, dict):
-        return str(detail.get("error", detail))
-    return str(detail)
+    refusal; flatten either into a single line for the progress feed's terminal event. A refusal
+    that carries its sentence ends the feed with that sentence rather than its token."""
+    if not isinstance(detail, dict):
+        return str(detail)
+    return str(detail.get("message") or detail.get("error", detail))

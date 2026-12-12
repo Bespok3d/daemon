@@ -21,7 +21,7 @@ from .versions import version_at_least, version_at_most
 # The install sections whose entries may carry `variants`: a payload file (`place`) or a carried
 # diff (`instrument`) that differs per printer (a kernel module built per kernel, a binary per
 # arch). Services and restart hooks are device-uniform, so they take no variants.
-_VARIANT_SECTIONS = ("place", "instrument")
+VARIANT_SECTIONS = ("place", "instrument")
 
 # The dimensions matched by exact string equality against the same-named fact. `kernel_release` is
 # the running kernel's `uname -r`, which a cross-built `.ko` variant must match; `vermagic` is the
@@ -41,10 +41,22 @@ def matches(condition: object, facts: dict[str, str]) -> bool:
     return all(_dimension_holds(dimension, value, facts) for dimension, value in condition.items())
 
 
-def select_variant(variants: list[dict], facts: dict[str, str]) -> dict | None:
+def well_formed_variants(variants: object) -> list[dict]:
+    """The variants of a list that holds them, skipping anything in it that is not one. A new
+    package with a broken list is refused before install; one already on the printer must still
+    cost only its own entry, never every other plugin's variant pass."""
+    if not isinstance(variants, list):
+        return []
+    return [variant for variant in variants if isinstance(variant, dict)]
+
+
+def select_variant(variants: object, facts: dict[str, str]) -> dict | None:
     """The first variant whose `when` the facts satisfy (ordered, first match wins), or None when
     none apply so the caller skips the entry. A missing or null `when` is the catch-all fallback."""
-    matching = (variant for variant in variants if matches(variant.get("when") or {}, facts))
+    matching = (
+        variant for variant in well_formed_variants(variants)
+        if matches(variant.get("when") or {}, facts)
+    )
     return next(matching, None)
 
 
@@ -52,7 +64,7 @@ def resolve_variants(install: dict, facts: dict[str, str]) -> dict:
     """Pre-pass: replace each variant-carrying place/instrument entry with the one that applies to
     this printer, dropping an entry no variant matches. Every other section is left untouched."""
     resolved = dict(install)
-    for section in _VARIANT_SECTIONS:
+    for section in VARIANT_SECTIONS:
         if section in install:
             resolved[section] = _resolve_section(install[section], facts)
     return resolved

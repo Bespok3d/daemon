@@ -18,6 +18,7 @@ from .dependencies import installed_conflicts, provided_services, unsatisfied_re
 from .permission_refusal import permission_refusal
 from .placement_refusals import destination_holders, ui_module_refusal
 from .runas_refusal import runas_refusal
+from .variant_refusal import variant_list_refusal
 
 
 def _conflict_reason(plugin_root: Path, manifest: dict, accepted: list[dict]) -> str | None:
@@ -78,7 +79,8 @@ def refused_packages(
         if manifest["name"] in refused:
             continue
         reason = (
-            _conflict_reason(plugin_root, manifest, accepted)
+            variant_list_refusal(manifest["name"], manifest)
+            or _conflict_reason(plugin_root, manifest, accepted)
             or _requirement_reason(plugin_root, manifest, specs)
             or permission_refusal(manifest["name"], manifest)
             or ui_module_refusal(manifest["name"], manifest, printer_flags)

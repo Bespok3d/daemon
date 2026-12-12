@@ -14,6 +14,7 @@ in `permission_refusal.py`.
 
 from pathlib import Path
 
+from ..conditions import well_formed_variants
 from ..intent import placement_name
 from .manifest import installed_manifest_dirs, readable_manifest
 
@@ -28,12 +29,14 @@ def placement_forms(place_entry: dict) -> list[dict]:
     """Every shape one place entry takes on some printer: each variant folded over the entry, the
     way `conditions.resolve_variants` folds it, or the entry itself when it carries none. This
     printer's facts are not asked: they change with a firmware update, and a destination a plugin
-    could claim after that update is claimed now."""
+    could claim after that update is claimed now. A broken variant list yields only its variants:
+    a new package carrying one is refused for it, and one already on the printer must not crash
+    every other plugin's check."""
     base_entry = {key: value for key, value in place_entry.items() if key != "variants"}
     variants = place_entry.get("variants")
     if variants is None:
         return [base_entry]
-    return [{**base_entry, **variant} for variant in variants]
+    return [{**base_entry, **variant} for variant in well_formed_variants(variants)]
 
 
 def _destination(placement: dict) -> Destination | None:

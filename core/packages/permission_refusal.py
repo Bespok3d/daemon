@@ -10,26 +10,20 @@ uses (`service`, `restart`). Only an install or an update asks: recovery after a
 re-applies what is already on the printer and never switches a plugin off over it.
 """
 
+from ..conditions import VARIANT_SECTIONS
 from .errors import PlacementError
+from .install_sections import section_entries
 from .placement_refusals import placement_forms
 
-_CLASS_SECTIONS = ("place", "instrument")
 _VERB_PERMISSIONS = {"service": "managed-service", "restart": "restart"}
-
-
-def _section_entries(install: dict, section: str) -> list[dict]:
-    entries = install.get(section)
-    if not isinstance(entries, list):
-        return []
-    return [entry for entry in entries if isinstance(entry, dict)]
 
 
 def _used_classes(install: dict) -> set[str]:
     """Every class the plugin places a file of or patches, on any printer its variants reach."""
     classes = {
         form.get("class")
-        for section in _CLASS_SECTIONS
-        for entry in _section_entries(install, section)
+        for section in VARIANT_SECTIONS
+        for entry in section_entries(install, section)
         for form in placement_forms(entry)
     }
     return {placement_class for placement_class in classes if isinstance(placement_class, str)}

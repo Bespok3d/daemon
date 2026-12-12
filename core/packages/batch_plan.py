@@ -14,6 +14,7 @@ from .dependency_order import order_by_dependency
 from .pair_guard import guard_compatible_pair
 from .print_guard import guard_batch_no_print
 from .user_vars import validate_user_vars
+from .variant_refusal import has_broken_variant_list
 
 Spec = tuple[Path, dict]
 
@@ -94,7 +95,11 @@ def plan_batch(
     order the user happened to pick them in can never be the reason a plugin is left out."""
     guard_compatible_pair()
     manifests, unreadable = _readable_packages(package_paths)
-    guard_batch_no_print(list(manifests.values()))
+    # A package with a broken variant list is left to its own refusal row: the print guard reads
+    # those lists, and one bad package must not cost the whole batch.
+    guard_batch_no_print([
+        manifest for manifest in manifests.values() if not has_broken_variant_list(manifest)
+    ])
     ordered = order_by_dependency(list(manifests), manifests)
     specs = [(path, manifests[path]) for path in ordered]
 

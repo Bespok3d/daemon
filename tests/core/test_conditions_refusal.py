@@ -52,3 +52,16 @@ def test_select_variant_skips_a_malformed_when_and_still_reaches_the_catch_all()
     selected = conditions.select_variant(variants, _U1_FACTS)
     assert selected is not None
     assert selected["src"] == "files/default.ko"
+
+
+def test_select_variant_skips_a_stray_item_and_still_reaches_the_catch_all() -> None:
+    """A list already on the printer holding something that is not a variant costs that item only,
+    never a crash of every plugin's variant pass."""
+    variants = ["files/stray.ko", 7, {"src": "files/default.ko"}]
+    selected = conditions.select_variant(variants, _U1_FACTS)
+    assert selected is not None
+    assert selected["src"] == "files/default.ko"
+
+
+def test_a_variant_list_that_is_not_a_list_selects_nothing() -> None:
+    assert conditions.select_variant("files/default.ko", _U1_FACTS) is None
