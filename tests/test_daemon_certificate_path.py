@@ -6,7 +6,8 @@ The daemon is generic: where Bespok3d keeps its tree is the printer's own fact a
 one place (core.data_root.DATA_ROOT, overridable with BESPOK3D_DATA_ROOT). daemon.py used to write
 the Snapmaker U1's /userdata/bespok3d out in full, so on a printer that keeps the tree anywhere else
 (a Klipper host, where it lives in the login user's home) the daemon found no certificate and served
-plain HTTP, which the app refuses because it pins the cert. The module-level paths are computed at
+plain HTTP, which the app refuses because it pins the cert. Now a missing certificate stops the
+daemon, unless the dev switch asks for plain HTTP. The module-level paths are computed at
 import, so these tests point the environment at a throwaway root and import the module there.
 """
 
@@ -66,9 +67,29 @@ def test_a_certificate_under_that_root_is_the_one_uvicorn_serves(
     }
 
 
-def test_no_certificate_under_that_root_leaves_uvicorn_unencrypted(
-    daemon_rooted_at: ModuleType,
+def test_no_certificate_under_that_root_stops_the_daemon(daemon_rooted_at: ModuleType) -> None:
+    """Without the pair the daemon used to answer over plain HTTP, bearer token in the clear."""
+    with pytest.raises(SystemExit, match="refusing to serve plain HTTP"):
+        daemon_rooted_at._ssl_kwargs()
+
+
+def test_a_certificate_without_its_key_stops_the_daemon(
+    daemon_rooted_at: ModuleType, tmp_path: Path
 ) -> None:
+    certificate = tmp_path / CERTIFICATE_RELATIVE
+    certificate.parent.mkdir(parents=True)
+    certificate.write_text("PLACEHOLDER certificate, not a real one")
+
+    with pytest.raises(SystemExit, match="refusing to serve plain HTTP"):
+        daemon_rooted_at._ssl_kwargs()
+
+
+def test_the_dev_switch_serves_plain_http_without_a_certificate(
+    daemon_rooted_at: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """scripts/dev-daemon.sh runs from a sandbox with no certificate, on purpose."""
+    monkeypatch.setenv("BESPOK3D_DEV_PLAIN_HTTP", "1")
+
     assert daemon_rooted_at._ssl_kwargs() == {}
 
 

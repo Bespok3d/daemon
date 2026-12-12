@@ -3,10 +3,11 @@
 """
 Bespok3d daemon: on-printer process.
 
-Exposes FastAPI over HTTPS when a TLS cert is present (generated at enrollment).
-Auth: every request must carry a bearer token from the ACL.
+Exposes FastAPI over HTTPS with the TLS certificate made at enrollment, and refuses to start
+without it. Auth: every request must carry a bearer token from the ACL.
 """
 
+import os
 from typing import Any
 
 import uvicorn
@@ -23,14 +24,23 @@ DEFAULT_PORT = 4269
 # U1's path here made a generic daemon carry one device's fact and serve plain HTTP everywhere else.
 CERT_FILE = DATA_ROOT / "etc/daemon/server.crt"
 KEY_FILE = DATA_ROOT / "etc/daemon/server.key"
+# DEV ONLY: scripts/dev-daemon.sh sets this to serve plain HTTP from a sandbox with no certificate.
+DEV_PLAIN_HTTP = "BESPOK3D_DEV_PLAIN_HTTP"
 TOKEN_REDACTION = "token_redaction"
 CORE_LOGGER = "core"
 
 
 def _ssl_kwargs() -> dict:
+    """The certificate pair uvicorn serves. A printer without it would answer the bearer token in
+    the clear, so the daemon stops instead; enrolling the printer from the app makes the pair."""
     if CERT_FILE.exists() and KEY_FILE.exists():
         return {"ssl_certfile": str(CERT_FILE), "ssl_keyfile": str(KEY_FILE)}
-    return {}
+    if os.environ.get(DEV_PLAIN_HTTP) == "1":
+        return {}
+    raise SystemExit(
+        f"bespok3d daemon: no TLS certificate and key at {CERT_FILE} and {KEY_FILE}; refusing to"
+        " serve plain HTTP. Enroll the printer from the app to make them."
+    )
 
 
 def log_config() -> dict[str, Any]:

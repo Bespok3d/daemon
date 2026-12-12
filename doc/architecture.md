@@ -17,7 +17,9 @@ the central boundary below).
 
 It is "plugin zero": the adapter bootstraps it over SSH at enrollment (deploy the files, generate a
 self-signed cert, seed the access-control list, start it), not through the normal plugin pipeline. Every
-request is a bearer token over cert-pinned HTTPS on port 4269.
+request is a bearer token over cert-pinned HTTPS on port 4269. Without that certificate the daemon
+refuses to start rather than serve plain HTTP; only the local dev script asks for plain HTTP
+(`BESPOK3D_DEV_PLAIN_HTTP=1`).
 
 ## The central boundary: daemon orchestrates, jinni actuates
 

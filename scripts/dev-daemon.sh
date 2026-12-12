@@ -38,5 +38,7 @@ echo ""
 
 export BESPOK3D_DATA_ROOT="$SANDBOX"
 export BESPOK3D_ADAPTER="${BESPOK3D_ADAPTER:-generic}"
+# The sandbox has no certificate; without this the daemon refuses to start on plain HTTP.
+export BESPOK3D_DEV_PLAIN_HTTP=1
 
 exec "$VENV/bin/python3" "$DAEMON_DIR/daemon.py"

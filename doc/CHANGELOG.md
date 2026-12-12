@@ -32,6 +32,10 @@ down.
 The note at the top of the packaging script no longer points to a second file list that does not
 exist: the printer gets whatever the package holds. Nothing changes on the printer.
 
+The printer's Bespok3d service no longer starts without its security certificate. Before, it
+started without encryption, which the app never accepted anyway. Setting the printer up again from
+the app makes a new certificate.
+
 ## 0.15.0
 
 The printer now tells the app the fingerprint of each installed plugin's package, so a plugin
