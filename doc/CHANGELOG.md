@@ -23,6 +23,9 @@ after every plugin is gone. Without that choice nothing changes, and they stay. 
 jinni is too old to remove them says so before anything is removed, so it is never left half torn
 down.
 
+The note at the top of the packaging script no longer points to a second file list that does not
+exist: the script is the only list of what the daemon ships. Nothing changes on the printer.
+
 ## 0.15.0
 
 The printer now tells the app the fingerprint of each installed plugin's package, so a plugin

@@ -11,9 +11,9 @@
 # The only thing that stays different from a normal plugin is WHO installs it: the adapter puts this
 # package on the printer at enrollment, the daemon never installs itself.
 #
-# Mirror the staged file list in the adapter deploy walk and package.json extraResources. EXCLUDES
-# tests/, tests_invitro/, scripts/, .github/, the contributor docs, pyproject.toml, requirements-dev.txt, and every
-# cache. requirements.txt is staged TWICE because two readers need it in two places: at the package
+# This script is the only list of what the daemon package ships: the adapter deploys whatever the
+# package holds. EXCLUDES tests/, tests_invitro/, scripts/, .github/, the contributor docs,
+# pyproject.toml, requirements-dev.txt, and every cache. requirements.txt is staged TWICE because two readers need it in two places: at the package
 # ROOT it is the ADR-0036 declaration that arms b3-builder's wheel bake, which is what puts the
 # daemon's Python deps in the payload so the printer never reaches pypi; inside files/ it is the
 # list the venv provisioning reads back off the installed tree on the printer.
