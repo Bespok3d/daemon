@@ -103,6 +103,7 @@ def _deferred_service_restart(expanded_cmds: list[str]) -> list[CommandEffect]:
     return [effect for _ in expanded_cmds]
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_apply_one_defers_no_restart_for_a_plugin_whose_install_failed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

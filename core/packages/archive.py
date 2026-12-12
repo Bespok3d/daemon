@@ -41,7 +41,7 @@ from .plugin_dir import contained_plugin_dir
 from .print_guard import guard_no_print_during_restart
 from .staged_update.staging import dropped_on_refusal, fresh_staged_dir
 from .unpacked_size import refuse_package_that_does_not_fit
-from .variant_refusal import refuse_broken_variant_lists
+from .unreadable_install import refuse_unreadable_install
 
 
 def read_manifest(package_path: Path) -> dict:
@@ -93,8 +93,9 @@ def unpack_package(plugin_root: Path, package_path: Path) -> StagedPackage:
         # directory, so a name carrying a path would relocate the extraction and every member would
         # then land "inside" the relocated root.
         plugin_dir = contained_plugin_dir(plugin_root, manifest.get("name"))
-        # Before the print guard, which reads the variant lists to find the commands it gates.
-        refuse_broken_variant_lists(plugin_dir.name, manifest)
+        # Before the print guard, which reads every install section and variant list to find the
+        # commands it gates.
+        refuse_unreadable_install(plugin_dir.name, manifest)
         guard_no_print_during_restart(manifest)
         members = [name for name in package_zip.namelist() if not is_doc_member(name)]
         _refuse_uncontained_package(

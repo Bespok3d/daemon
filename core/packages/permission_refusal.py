@@ -6,13 +6,16 @@ file lands.
 `permissions` is what the user is shown and agrees to before install, so a plugin doing more than it
 lists would act on the printer without that agreement. Every class a `place` or `instrument` entry
 names, on any variant, must be listed, and so must the permission of each verb family the plugin
-uses (`service`, `restart`). Only an install or an update asks: recovery after a firmware update
-re-applies what is already on the printer and never switches a plugin off over it.
+uses (`service`, `restart`). Older-format entries are read in `legacy_permissions`, and one that no
+permission covers refuses the plugin too. Only an install or an update asks: recovery after a
+firmware update re-applies what is already on the printer and never switches a plugin off over it.
 """
 
+from .. import jinni_client
 from ..conditions import VARIANT_SECTIONS
 from .errors import PlacementError
 from .install_sections import section_entries
+from .legacy_permissions import legacy_permissions
 from .placement_refusals import placement_forms
 
 _VERB_PERMISSIONS = {"service": "managed-service", "restart": "restart"}
@@ -54,7 +57,11 @@ def permission_refusal(plugin_id: str, manifest: dict) -> str | None:
     """The sentence the user is shown when the plugin does something it does not ask permission
     for, or None when it lists everything it does. The missing names stay out of the sentence: they
     mean nothing to a user, and only the plugin's maker can fix the plugin."""
-    if required_permissions(manifest) <= listed_permissions(manifest):
+    runtime_user = jinni_client.paths().get("RUNTIME_USER", "")
+    older_format_needs = legacy_permissions(plugin_id, manifest, runtime_user)
+    if older_format_needs is not None and (
+        (required_permissions(manifest) | older_format_needs) <= listed_permissions(manifest)
+    ):
         return None
     return (
         f"{plugin_id} does more on the printer than it asks permission for, so it cannot be "

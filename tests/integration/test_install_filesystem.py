@@ -38,7 +38,9 @@ def workspace(tmp_path: Path, monkeypatch: MP) -> Path:
 
 
 def build_b3(base: Path, name: str, install: dict, files: dict[str, str]) -> Path:
-    manifest = {"name": name, "version": "1.0.0", "install": install}
+    manifest = {
+        "name": name, "version": "1.0.0", "install": install, "permissions": ["klipper-config"],
+    }
     package_path = base / f"{name}.b3"
     package_path.write_bytes(package_bytes(manifest, files))
     return package_path
@@ -64,6 +66,7 @@ def test_install_symlinks_the_config_into_its_destination(workspace: Path) -> No
     assert link.read_text() == "DATA"
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_install_creates_declared_directories(workspace: Path) -> None:
     klipper = workspace / "klipper"
     klipper.mkdir()

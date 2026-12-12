@@ -51,6 +51,7 @@ def test_a_swap_that_fails_starts_the_services_it_stopped_again(
     assert installed_version(printer) == "0.1.0"
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_a_swap_that_fails_starts_again_what_the_plugins_own_stop_stopped(
     printer: Printer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

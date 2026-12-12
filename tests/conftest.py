@@ -54,6 +54,22 @@ def daemon_acl(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
 
 @pytest.fixture
+def permission_check_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Not autouse: a test of the older install format's own machinery (patches, links, dirs and
+    commands aimed at made-up places) opts in. Install refuses those entries before the machinery
+    runs, while recovery still runs it for plugins already on a printer, so the machinery keeps its
+    tests. It turns the whole permission check off, new-format classes included; the check has its
+    own tests, in test_permission_refusal and test_legacy_permissions."""
+    from core.packages import archive, batch_refusals
+    monkeypatch.setattr(archive, "refuse_unlisted_permissions", _accept_every_plugin)
+    monkeypatch.setattr(batch_refusals, "permission_refusal", _accept_every_plugin)
+
+
+def _accept_every_plugin(_plugin_id: str, _manifest: dict) -> None:
+    return None
+
+
+@pytest.fixture
 def plugin_root(tmp_path: Path) -> Path:
     root = tmp_path / "plugins"
     root.mkdir()

@@ -36,10 +36,10 @@ def user_vars_as_text(supplied: dict[str, object]) -> dict[str, str]:
     both are accepted here rather than refused at the door. Anything the daemon cannot write into a
     config file lands on validate_user_vars, which names the setting the user has to fix.
     """
-    return {key: _setting_as_text(value) for key, value in supplied.items()}
+    return {key: setting_as_text(value) for key, value in supplied.items()}
 
 
-def _setting_as_text(value: object) -> str:
+def setting_as_text(value: object) -> str:
     # A toggle is rendered lowercase because that is what a manifest declares as its on/off value.
     if isinstance(value, bool):
         return "true" if value else "false"
@@ -48,9 +48,13 @@ def _setting_as_text(value: object) -> str:
     return str(value)
 
 
+def is_safe_setting_text(value: str) -> bool:
+    return bool(_SAFE_VAR_RE.fullmatch(value))
+
+
 def validate_user_vars(user_vars: dict[str, str]) -> None:
     for key, value in user_vars.items():
-        if not _SAFE_VAR_RE.fullmatch(value):
+        if not is_safe_setting_text(value):
             raise ValueError(f"Variable {key!r} allows only {_SAFE_VAR_ALLOWED}. Got: {value!r}")
 
 
@@ -97,7 +101,7 @@ def _user_setting_defaults(manifest: dict) -> dict[str, str]:
     # A required setting's default is only a form placeholder (e.g. "your-topic"); filling it in
     # would install against a dummy value instead of refusing the missing setting.
     required = _required_names(manifest)
-    return {field["key"]: _setting_as_text(field["default"])
+    return {field["key"]: setting_as_text(field["default"])
             for field in _user_setting_fields(manifest)
             if "key" in field and "default" in field and field["key"] not in required}
 
@@ -116,7 +120,7 @@ def with_declared_defaults(manifest: dict, supplied: dict[str, str]) -> dict[str
     A name the client DID send keeps the value it sent, empty string included: clearing a field is
     the user saying something, not the user saying nothing."""
     setting_defaults = _user_setting_defaults(manifest)
-    variable_defaults = {spec["name"]: _setting_as_text(spec["default"])
+    variable_defaults = {spec["name"]: setting_as_text(spec["default"])
                          for spec in declared_variables(manifest) if "default" in spec}
     return {**setting_defaults, **variable_defaults, **supplied}
 

@@ -14,9 +14,17 @@ plugin already on the printer is never switched off by this after a firmware upd
 When the printer refuses a plugin because of where it would put its files, the app now shows the
 reason in plain words, like any other refusal, instead of a general error.
 
-A plugin with a broken list of printer-specific versions of its files is now refused in plain words
-before anything is written, instead of failing with an error. Installed together with other plugins,
-only it and the plugins that need it are left out.
+Plugins in the older install format are held to their permission list too: linking into Klipper's
+config, a plugin service's boot script, a udev rule or a web interface in the printer user's
+home folder each needs its permission, and so do starting its own service and restarting a
+printer or Bespok3d service. A plugin with an older-format entry no permission covers, such as a patch to
+printer files, is refused before anything is written, and so is one whose settings could change
+those entries. A plugin already on the printer is never switched off by this.
+
+A plugin whose install list the printer cannot read, such as a broken list of printer-specific
+versions of its files or a section that is not a list, is now refused in plain words before anything
+is written, instead of failing with an error. Installed together with other plugins, only it and the
+plugins that need it are left out.
 
 The check that the daemon still answers in the shape the app expects now reads the one shared
 sample from the published contract package, instead of a copy kept in this repo and another in the

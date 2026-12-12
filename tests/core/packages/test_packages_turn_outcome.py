@@ -73,7 +73,8 @@ def test_a_plugin_the_net_switches_off_is_announced_again_as_failed(
     monkeypatch.setattr(packages, "PLUGIN_ROOT", plugin_root)
     monkeypatch.setattr(batch, "restart_services", _net_switches_off_camera)
     camera = _package(tmp_path, "camera", {"install": {
-        "dirs": [], "symlinks": [], "patches": [], "start": [KLIPPER_RESTART]}})
+        "dirs": [], "symlinks": [], "patches": [], "start": [KLIPPER_RESTART]},
+        "permissions": ["restart"]})
     published: list[dict] = []
 
     packages.install_batch({}, [camera], {}, published.append)

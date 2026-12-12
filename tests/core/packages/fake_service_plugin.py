@@ -70,7 +70,7 @@ class Printer:
         return Path(self.vars["BESPOK3D"]) / "var" / "lib" / DATA_FOLDER
 
     def link(self, name: str) -> Path:
-        return Path(self.vars["BESPOK3D"]) / "config" / name
+        return Path(self.vars["BESPOK3D_KLIPPER"]) / name
 
 
 @pytest.fixture
@@ -80,8 +80,11 @@ def printer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Printer:
     plugin_root = tmp_path / "plugins"
     monkeypatch.setattr(packages, "PLUGIN_ROOT", plugin_root)
     monkeypatch.setattr(packages, "DATA_ROOT", tmp_path)
-    fake = Printer(plugin_root, {"BESPOK3D": str(tmp_path / "b3d"), "RUNTIME_USER": RUNTIME_USER},
-                   jinni)
+    b3d = tmp_path / "b3d"
+    printer_vars = {
+        "BESPOK3D": str(b3d), "BESPOK3D_KLIPPER": str(b3d / "config"), "RUNTIME_USER": RUNTIME_USER,
+    }
+    fake = Printer(plugin_root, printer_vars, jinni)
     _record_hand_overs(monkeypatch, fake.given_to_runtime_user)
     _record_seals(monkeypatch, fake.sealed_for_root)
     return fake
@@ -114,16 +117,18 @@ def _record_seals(monkeypatch: pytest.MonkeyPatch, sealed: set[int]) -> None:
 
 
 def worker_manifest(version: str, links: list[str], service: bool = True) -> dict:
-    """The plugin at one version: a config file linked into the printer's config folder for each
+    """The plugin at one version: a config file linked into Klipper's config folder for each
     name in `links`, its data folder, and its service when `service` is set."""
     install: dict = {
         "dirs": [], "patches": [], "start": [], "templates": [], "data": [DATA_FOLDER],
-        "symlinks": [{"from": f"files/{name}", "to": f"$BESPOK3D/config/{name}"} for name in links],
+        "symlinks": [
+            {"from": f"files/{name}", "to": f"$BESPOK3D_KLIPPER/{name}"} for name in links
+        ],
     }
     if service:
         install["service"] = [{"name": SERVICE, "command": "/usr/bin/worker", "autostart": True}]
     return {"name": PLUGIN_ID, "version": version, "install": install,
-            "permissions": ["managed-service"] if service else [],
+            "permissions": ["klipper-config", "managed-service"] if service else ["klipper-config"],
             "requires": {"variables": [{"name": "WORKER_PORT", "required": True}]}}
 
 

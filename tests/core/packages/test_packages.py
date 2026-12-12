@@ -164,6 +164,7 @@ def test_install_raises_when_manifest_is_missing(tmp_path: Path, monkeypatch: MP
         packages.install(zip_path, {})
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_install_creates_dirs(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
     target_dir = tmp_path / "mydir"
@@ -178,6 +179,7 @@ def test_install_creates_dirs(tmp_path: Path, monkeypatch: MP) -> None:
     assert target_dir.is_dir()
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_install_creates_symlinks(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
     src_rel = "files/myscript.py"
@@ -203,6 +205,7 @@ def test_install_creates_symlinks(tmp_path: Path, monkeypatch: MP) -> None:
     assert dst.is_symlink()
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_install_expands_vars_in_symlink_dst(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
     extras_dir = tmp_path / "extras"
@@ -259,6 +262,7 @@ def test_uninstall_converges_when_plugin_does_not_exist(tmp_path: Path, monkeypa
     assert packages.uninstall("nonexistent-plugin", {}) == []
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_install_replaces_dir_with_dir_symlink(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
     src_rel = "files/bindir"
@@ -281,6 +285,7 @@ def test_install_replaces_dir_with_dir_symlink(tmp_path: Path, monkeypatch: MP) 
     assert dst.is_symlink()
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_uninstall_restores_stock_dir_displaced_by_symlink(tmp_path: Path, monkeypatch: MP) -> None:
     """A symlink shadowing a real stock directory must be backed up on install and put back on
     uninstall, so teardown never strands the printer with a missing stock path (the fluidd case)."""
@@ -305,6 +310,7 @@ def test_uninstall_restores_stock_dir_displaced_by_symlink(tmp_path: Path, monke
     assert (stock / "stock-marker.txt").read_text() == "factory"
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_install_with_a_failing_required_patch_reports_the_failure_and_leaves_nothing(
     tmp_path: Path, monkeypatch: MP,
 ) -> None:
@@ -339,6 +345,7 @@ def test_install_with_a_failing_required_patch_reports_the_failure_and_leaves_no
     assert not (tmp_path / "patchy").exists()
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_install_applies_multiple_fragments_to_one_file_cumulatively(
     tmp_path: Path, monkeypatch: MP,
 ) -> None:
@@ -376,6 +383,7 @@ def test_install_applies_multiple_fragments_to_one_file_cumulatively(
     assert not (tmp_path / "motion" / "deactivated.json").exists()
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_install_runs_start_commands(tmp_path: Path, monkeypatch: MP) -> None:
     import subprocess as sp
     monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
@@ -519,6 +527,7 @@ def test_managed_service_refused_without_capability(tmp_path: Path, monkeypatch:
     assert "not supported" in service_phase["items"][0]["label"]
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_patch_failure_shows_actual_context(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
     target = tmp_path / "target.py"
@@ -558,6 +567,7 @@ def test_patch_failure_shows_actual_context(tmp_path: Path, monkeypatch: MP) -> 
     assert "CRLF stripped" in failing_item["output"]
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_patch_crlf_target_succeeds(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
     target = tmp_path / "target.py"
@@ -599,6 +609,7 @@ def test_patch_crlf_target_succeeds(tmp_path: Path, monkeypatch: MP) -> None:
     assert orig.read_bytes() == b"line one\r\nline two\r\nline three\r\n"
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_uninstall_restores_original_from_orig_dir(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
     target = tmp_path / "target.py"
@@ -636,6 +647,7 @@ def test_uninstall_restores_original_from_orig_dir(tmp_path: Path, monkeypatch: 
     assert target.read_bytes() == original_content
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_uninstall_runs_stop_commands(tmp_path: Path, monkeypatch: MP) -> None:
     import subprocess as sp
 
@@ -938,6 +950,7 @@ def test_recover_clears_patches_orig_before_reapplying(tmp_path: Path, monkeypat
     assert not stale_file.exists()
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_install_returns_structured_log(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
     target_dir = tmp_path / "somedir"
@@ -1001,6 +1014,7 @@ def test_install_renders_template_to_plugin_local_path(tmp_path: Path, monkeypat
     assert rendered.read_text() == "[webcam Toolhead]\nservice: webrtc-camerastreamer\n"
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_install_template_rejects_absolute_target(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
     template_rel = "files/x.tmpl"
@@ -1027,6 +1041,7 @@ def test_install_template_rejects_absolute_target(tmp_path: Path, monkeypatch: M
     assert templates_phase["ok"] is False
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_install_renders_template_before_symlink_so_symlink_target_exists(
     tmp_path: Path, monkeypatch: MP,
 ) -> None:
@@ -1222,7 +1237,8 @@ def test_restart_phase_waits_for_moonraker_when_restarted(
                 "symlinks": [],
                 "patches": [],
                 "start": ["/etc/init.d/S61moonraker restart"],
-            }
+            },
+            "permissions": ["restart"],
         }
     )
     zip_path = tmp_path / "p.b3"
@@ -1235,6 +1251,7 @@ def test_restart_phase_waits_for_moonraker_when_restarted(
     assert any("moonraker" in item["label"] for item in restart_phase["items"])
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_start_phase_skips_the_health_check_when_no_service_restarted(
     tmp_path: Path, monkeypatch: MP, device_jinni: FakeKlipperJinni,
 ) -> None:
@@ -1499,6 +1516,7 @@ def make_package_file(
         "name": name,
         "version": version,
         "conflicts": conflicts or [],
+        "permissions": ["restart"] if start else [],
         "install": {"dirs": [], "symlinks": [], "patches": [], "start": start or []},
         "files": [],
     })
@@ -1512,6 +1530,7 @@ def test_update_batch_empty_returns_empty(tmp_path: Path, monkeypatch: MP) -> No
     assert packages.update_batch({}, [], {}) == []
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_update_batch_defers_and_dedupes_restarts(tmp_path: Path, monkeypatch: MP) -> None:
     import subprocess as sp
     import urllib.request as urlreq
@@ -1548,6 +1567,7 @@ def test_update_batch_defers_and_dedupes_restarts(tmp_path: Path, monkeypatch: M
     assert services["ok"] is True
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_update_batch_reports_progress(tmp_path: Path, monkeypatch: MP) -> None:
     import subprocess as sp
     import urllib.request as urlreq
@@ -1737,6 +1757,7 @@ def test_install_batch_empty_returns_empty(tmp_path: Path, monkeypatch: MP) -> N
     assert packages.install_batch({}, [], {}) == []
 
 
+@pytest.mark.usefixtures("permission_check_off")
 def test_install_batch_bounces_a_service_once(tmp_path: Path, monkeypatch: MP) -> None:
     """Bug A: installing several plugins that each restart the same core service bounces it ONCE for
     the batch, not once per plugin. On the U1 that service is the display compositor, so a one-shot
