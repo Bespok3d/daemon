@@ -6,7 +6,6 @@ Its pidfile sits under /userdata, which survives a reboot, so on the next start 
 belongs to whatever process the kernel handed it to next. These run the script's guard against a
 real process with a made-up entry in the process table and check which one is still alive after.
 """
-import shlex
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -14,7 +13,8 @@ from pathlib import Path
 
 import pytest
 
-INIT_SCRIPT = Path(__file__).resolve().parents[1] / "s10bespok3d-daemon"
+from tests.init_script import run_script_function
+
 DAEMON_COMMAND = [
     "/userdata/bespok3d/venv/bin/python3",
     "/userdata/bespok3d/var/lib/daemon/daemon.py",
@@ -31,10 +31,8 @@ def bystander() -> Iterator[subprocess.Popen[bytes]]:
 
 
 def signal_through_the_script(process_table: Path, pid: int) -> None:
-    subprocess.run(
-        ["sh", "-c", f". {shlex.quote(str(INIT_SCRIPT))}; kill_if_our_daemon {pid}"],
-        env={"PROC_ROOT": str(process_table), "PATH": "/usr/bin:/bin"},
-        check=True,
+    run_script_function(
+        'kill_if_our_daemon "$1"', str(pid), environment={"PROC_ROOT": str(process_table)},
     )
 
 
@@ -74,12 +72,7 @@ SCRUB_BOTH_LOGS = 'LOG_FILE="$1"; scrub_log_tokens "$1"; scrub_log_tokens "$1.pr
 
 
 def scrub_through_the_script(daemon_log: Path) -> None:
-    scrub_command = f". {shlex.quote(str(INIT_SCRIPT))}; {SCRUB_BOTH_LOGS}"
-    subprocess.run(
-        ["sh", "-c", scrub_command, "scrub", str(daemon_log)],
-        env={"PATH": "/usr/bin:/bin"},
-        check=True,
-    )
+    run_script_function(SCRUB_BOTH_LOGS, str(daemon_log))
 
 
 def test_start_scrubs_the_tokens_older_daemons_wrote_into_both_logs(tmp_path: Path) -> None:

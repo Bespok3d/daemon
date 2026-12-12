@@ -8,6 +8,10 @@ answers questions about the docs.
 The daemon's checks now use the same fixed versions of ruff, mypy and pytest as every other Bespok3d
 repo, taken from one shared list.
 
+The tests for the daemon's startup script now live with the daemon: it runs from the right folder,
+frees its port and starts a fresh log on every start. Before, only the adapter's tests checked this,
+so a change to the script was not tested where it was made. Nothing changes on the printer.
+
 A plugin can now add a module to the printer's web interface. It must ask for the ui-module
 permission, the module must carry the plugin's own name, and the printer's adapter must say it can
 host one. Otherwise the printer refuses the plugin and tells you why.
