@@ -11,6 +11,8 @@ permission covers refuses the plugin too. Only an install or an update asks: rec
 firmware update re-applies what is already on the printer and never switches a plugin off over it.
 """
 
+from bespok3d_contract import coded_refusal
+
 from .. import jinni_client
 from ..conditions import VARIANT_SECTIONS
 from .errors import PlacementError
@@ -54,8 +56,8 @@ def listed_permissions(manifest: dict) -> set[str]:
 
 
 def permission_refusal(plugin_id: str, manifest: dict) -> str | None:
-    """The sentence the user is shown when the plugin does something it does not ask permission
-    for, or None when it lists everything it does. The missing names stay out of the sentence: they
+    """The coded refusal the user is shown when the plugin does something it does not ask
+    permission for, or None when it lists everything it does. The missing names stay out of it: they
     mean nothing to a user, and only the plugin's maker can fix the plugin."""
     runtime_user = jinni_client.paths().get("RUNTIME_USER", "")
     older_format_needs = legacy_permissions(plugin_id, manifest, runtime_user)
@@ -63,10 +65,11 @@ def permission_refusal(plugin_id: str, manifest: dict) -> str | None:
         (required_permissions(manifest) | older_format_needs) <= listed_permissions(manifest)
     ):
         return None
-    return (
+    sentence = (
         f"{plugin_id} does more on the printer than it asks permission for, so it cannot be "
         "installed. Its maker needs to fix the plugin."
     )
+    return coded_refusal("undeclared_permission", {"plugin": plugin_id}, sentence)
 
 
 def refuse_unlisted_permissions(plugin_id: str, manifest: dict) -> None:

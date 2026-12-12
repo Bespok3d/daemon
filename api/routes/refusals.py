@@ -1,15 +1,28 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Turning an install the printer declined into the response body the app switches on.
+"""Turning an op the printer declined (an install, or removing or switching off a plugin others
+need) into the response body the app switches on.
 
 A refusal is not a bad request and not a daemon fault: the package was understood and rejected, so
 every refusal shares one status and is told apart by the `error` discriminator. The daemon relays a
-reason as a TOKEN and never as prose (ADR-0037); the client owns the wording the user reads. The one
-exception is a placement refusal: it carries the sentence the user is shown, the same sentence a
-batch row carries for that plugin, because each one names what the plugin's maker has to fix.
+reason as a TOKEN and never as prose (ADR-0037); the client owns the wording the user reads. A
+placement refusal carries a coded refusal (`bespok3d_contract.coded_refusal`), the same one a batch
+row carries for that plugin: the app words it from its code, and the English sentence inside it is
+only for an app that does not know the code.
 """
 
 from typing import cast
+
+from bespok3d_contract import (
+    REFUSAL_KIND_BLOCKED,
+    REFUSAL_KIND_CONFLICT,
+    REFUSAL_KIND_DEPENDENTS,
+    REFUSAL_KIND_INCOMPATIBLE_PAIR,
+    REFUSAL_KIND_INTEGRITY,
+    REFUSAL_KIND_MISSING_SETTING,
+    REFUSAL_KIND_PLACEMENT,
+    REFUSAL_KIND_REQUIREMENT,
+)
 
 from core import packages
 
@@ -27,9 +40,9 @@ REFUSALS = (
 
 # The token the app switches on, and what each one calls its list of names.
 _NAMED_LIST_REFUSALS: dict[type[Exception], tuple[str, str]] = {
-    packages.ConflictError: ("conflict", "conflicts"),
-    packages.RequirementError: ("requirement", "missing"),
-    packages.MissingSettingError: (packages.MISSING_SETTING_CODE, "missing"),
+    packages.ConflictError: (REFUSAL_KIND_CONFLICT, "conflicts"),
+    packages.RequirementError: (REFUSAL_KIND_REQUIREMENT, "missing"),
+    packages.MissingSettingError: (REFUSAL_KIND_MISSING_SETTING, "missing"),
 }
 
 
@@ -41,7 +54,7 @@ def refusal_detail(refusal: Exception) -> dict:
     versions, and the client turns that into the sentence telling the user which half to update."""
     if isinstance(refusal, packages.IncompatiblePairError):
         return {
-            "error": "incompatible_pair", "side": refusal.side,
+            "error": REFUSAL_KIND_INCOMPATIBLE_PAIR, "side": refusal.side,
             "required": refusal.required, "running": refusal.running,
         }
 
@@ -53,12 +66,12 @@ def _package_refusal_detail(refusal: Exception) -> dict:
     printer does not accept, whether its bytes are what it claims, and the three that each name a
     plugin and a list it fell down on."""
     if isinstance(refusal, packages.BlockedActionError):
-        return {"error": "blocked", "blocked_actions": refusal.blocked}
+        return {"error": REFUSAL_KIND_BLOCKED, "blocked_actions": refusal.blocked}
     if isinstance(refusal, packages.PlacementError):
-        return {"error": "placement", "message": str(refusal)}
+        return {"error": REFUSAL_KIND_PLACEMENT, "message": str(refusal)}
     if isinstance(refusal, packages.IntegrityError):
         return {
-            "error": "integrity", "plugin_id": refusal.plugin_id,
+            "error": REFUSAL_KIND_INTEGRITY, "plugin_id": refusal.plugin_id,
             "reason": refusal.reason, "paths": refusal.paths,
         }
     return _named_list_detail(refusal)
@@ -73,10 +86,18 @@ def _named_list_detail(refusal: Exception) -> dict:
     return {"error": token, "plugin_id": named.plugin_id, list_key: getattr(refusal, list_key)}
 
 
+def dependents_detail(refusal: packages.DependentsError) -> dict:
+    """The 409 body for removing or switching off a plugin others still need, naming them."""
+    return {
+        "error": REFUSAL_KIND_DEPENDENTS, "plugin_id": refusal.plugin_id,
+        "dependents": refusal.dependents,
+    }
+
+
 def detail_text(detail: object) -> str:
     """A failed install's HTTPException detail is a plain string for most errors and a dict for a
     refusal; flatten either into a single line for the progress feed's terminal event. A refusal
-    that carries its sentence ends the feed with that sentence rather than its token."""
+    that carries a coded refusal ends the feed with it rather than its token."""
     if not isinstance(detail, dict):
         return str(detail)
     return str(detail.get("message") or detail.get("error", detail))

@@ -47,8 +47,12 @@ Today the set holds one name, `migrate-patch`.
 
 ## Every refusal
 
-A single op answers a `PlacementError` with 409 `placement` and its `message`, the same sentence a
-batch row carries as its reason.
+A single op answers a `PlacementError` with 409 `placement` and its `message`, the same text a
+batch row carries as its reason. That text is a coded refusal (`coded_refusal()` from
+`bespok3d-contract`): a code, the names it is about, and the English sentence, so the app writes the
+sentence in the user's language and shows the English one only for a code it does not know. The
+batch conflict and requirement reasons, a plugin left out because one it needs did not land, and the
+managed-service, service-user and kernel-module refusals in a phase row are coded the same way.
 
 | Refused when | Error | Where | Runs |
 | --- | --- | --- | --- |

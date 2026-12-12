@@ -8,6 +8,7 @@ from typing import cast
 
 import httpx
 import pytest
+from bespok3d_contract import REFUSAL_KIND_CONFLICT, coded_refusal
 from fastapi import HTTPException, WebSocket
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -40,6 +41,10 @@ class _LayoutAdapter:
         return {"BESPOK3D": self.LAYOUT_ROOT}
 
 TEST_TOKEN = "test-bearer-token-1234"
+_CONFLICT_REASON = coded_refusal(
+    REFUSAL_KIND_CONFLICT, {"plugins": ["force-bed-mesh"]},
+    "Conflicts with: force-bed-mesh",
+)
 
 
 class _RecordingWebSocket:
@@ -715,7 +720,7 @@ async def test_install_batch_route_reports_a_plugin_left_out_alongside_the_ones_
             {"plugin_id": "camera", "ok": True, "skipped": False, "reason": "", "log": []},
             {
                 "plugin_id": "force-bed-mesh-adaptive", "ok": False, "skipped": True,
-                "reason": "Conflicts with: force-bed-mesh", "log": [],
+                "reason": _CONFLICT_REASON, "log": [],
             },
         ]
 
@@ -734,7 +739,7 @@ async def test_install_batch_route_reports_a_plugin_left_out_alongside_the_ones_
     assert [(entry["plugin_id"], entry["skipped"]) for entry in results] == [
         ("camera", False), ("force-bed-mesh-adaptive", True),
     ]
-    assert results[1]["reason"] == "Conflicts with: force-bed-mesh"
+    assert results[1]["reason"] == _CONFLICT_REASON
 
 
 async def test_uninstall_route_returns_ok(

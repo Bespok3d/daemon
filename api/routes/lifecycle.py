@@ -23,7 +23,7 @@ async def deactivate() -> DeactivateResponse:
     try:
         await asyncio.to_thread(packages.deactivate_all, jinni_client.paths())
     except packages.BlockedActionError as exc:
-        raise HTTPException(status_code=409, detail={"error": "blocked", "blocked_actions": exc.blocked}) from exc  # noqa: E501
+        raise HTTPException(status_code=409, detail=refusal_detail(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return DeactivateResponse(ok=True)
@@ -41,7 +41,7 @@ async def teardown(choice: TeardownRequest | None = None) -> TeardownResponse:
     except packages.IncompatiblePairError as exc:
         raise HTTPException(status_code=409, detail=refusal_detail(exc)) from exc
     except packages.BlockedActionError as exc:
-        raise HTTPException(status_code=409, detail={"error": "blocked", "blocked_actions": exc.blocked}) from exc  # noqa: E501
+        raise HTTPException(status_code=409, detail=refusal_detail(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return TeardownResponse(ok=True)

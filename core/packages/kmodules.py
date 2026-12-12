@@ -17,6 +17,8 @@ the printer is never left with a half-loaded module.
 
 from pathlib import Path
 
+from bespok3d_contract import coded_refusal
+
 from protocol import ActionResult
 
 from .. import jinni_client
@@ -31,10 +33,11 @@ _LOAD_PHASE_ID = "kmodule-load"
 
 def _write_one_loader(kmodule: dict, plugin_dir: Path, vars: dict[str, str], flags: set[str]) -> dict:  # noqa: E501
     placement = kmodule_placement(kmodule)
+    script = placement["script"]
     if _CAPABILITY_FLAG not in flags:
-        return item(
-            f"{placement['script']}: kernel modules not supported on this printer", ok=False
-        )
+        sentence = f"{script}: kernel modules not supported on this printer"
+        refusal = coded_refusal("kernel_modules_unsupported", {"script": script}, sentence)
+        return item(refusal, ok=False)
     return write_init_script(
         plugin_dir, placement, lambda: jinni_client.render_module_script(kmodule, vars)
     )

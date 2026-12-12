@@ -11,6 +11,7 @@ import pytest
 from core import jinni_client, packages
 from core.packages import baseline, dependencies, python_deps
 from protocol import ActionResult, DeviceHealth, ServiceHealth
+from tests.coded_refusals import decoded_refusal
 from tests.fakes import FakeKlipperJinni
 from tests.package_fixtures import with_declared_files
 
@@ -1674,9 +1675,10 @@ def test_install_batch_never_installs_a_plugin_whose_provider_failed(tmp_path: P
     assert not (plugin_root / "zerotier" / "manifest.json").exists()
     assert (plugin_root / "camera" / "manifest.json").exists()
     assert rows["zerotier"]["skipped"] is True
-    assert rows["zerotier"]["reason"] == (
-        'not installed because "tun-module", which it needs, was not installed either'
-    )
+    assert decoded_refusal(rows["zerotier"]["reason"]) == {
+        "code": "dependency_not_installed", "params": {"plugin": "tun-module"},
+        "message": 'not installed because "tun-module", which it needs, was not installed either',
+    }
 
 
 def test_update_batch_never_updates_a_plugin_whose_provider_failed(tmp_path: Path, monkeypatch: MP) -> None:  # noqa: E501
@@ -1692,9 +1694,10 @@ def test_update_batch_never_updates_a_plugin_whose_provider_failed(tmp_path: Pat
 
     assert not (plugin_root / "zerotier" / "manifest.json").exists()
     assert rows["zerotier"]["skipped"] is True
-    assert rows["zerotier"]["reason"] == (
-        'not updated because "tun-module", which it needs, is not on the printer'
-    )
+    assert decoded_refusal(rows["zerotier"]["reason"]) == {
+        "code": "dependency_not_updated", "params": {"plugin": "tun-module"},
+        "message": 'not updated because "tun-module", which it needs, is not on the printer',
+    }
 
 
 def test_install_batch_installs_a_dependent_the_printer_can_already_serve(tmp_path: Path, monkeypatch: MP) -> None:  # noqa: E501
@@ -1892,9 +1895,10 @@ def test_install_batch_leaves_out_the_plugins_waiting_on_a_plugin_it_would_not_a
     assert not (plugin_root / "zerotier").exists()
     assert "kernel-headers" in rows["tun-module"]["reason"]
     assert rows["zerotier"]["skipped"] is True
-    assert rows["zerotier"]["reason"] == (
-        'not installed because "tun-module", which it needs, was not installed either'
-    )
+    assert decoded_refusal(rows["zerotier"]["reason"]) == {
+        "code": "dependency_not_installed", "params": {"plugin": "tun-module"},
+        "message": 'not installed because "tun-module", which it needs, was not installed either',
+    }
 
 
 def test_install_batch_does_not_let_a_plugin_satisfy_its_own_requirement(tmp_path: Path, monkeypatch: MP) -> None:  # noqa: E501

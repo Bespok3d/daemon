@@ -19,7 +19,7 @@ from ..schemas import (
     PluginRecoveryResult,
 )
 from .feeds import install_hub
-from .refusals import refusal_detail
+from .refusals import dependents_detail, refusal_detail
 
 router = APIRouter()
 
@@ -71,7 +71,7 @@ async def _recover_or_refuse(reboot_follows: bool) -> list[dict]:
         recover = packages.recover_before_reboot if reboot_follows else packages.recover
         return await asyncio.to_thread(recover, jinni_client.paths(), install_hub.publish)
     except packages.BlockedActionError as exc:
-        raise HTTPException(status_code=409, detail={"error": "blocked", "blocked_actions": exc.blocked}) from exc  # noqa: E501
+        raise HTTPException(status_code=409, detail=refusal_detail(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
@@ -91,7 +91,7 @@ async def check_packages_after_reboot() -> PackResultsResponse:
     try:
         results = await asyncio.to_thread(packages.check_after_reboot, jinni_client.paths())
     except packages.BlockedActionError as exc:
-        raise HTTPException(status_code=409, detail={"error": "blocked", "blocked_actions": exc.blocked}) from exc  # noqa: E501
+        raise HTTPException(status_code=409, detail=refusal_detail(exc)) from exc
     except Exception as exc:
         # The check waits on the services and may deactivate plugins; a fault in it is reported,
         # never a 500.
@@ -118,8 +118,7 @@ async def uninstall_batch_packages(body: UninstallBatchBody) -> PackResultsRespo
             packages.uninstall_batch, body.plugin_ids, jinni_client.paths(), body.cascade,
         )
     except packages.DependentsError as exc:
-        detail = {"error": "dependents", "plugin_id": exc.plugin_id, "dependents": exc.dependents}
-        raise HTTPException(status_code=409, detail=detail) from exc
+        raise HTTPException(status_code=409, detail=dependents_detail(exc)) from exc
     except packages.IntegrityError as exc:
         raise HTTPException(status_code=409, detail=refusal_detail(exc)) from exc
     except packages.BlockedActionError:

@@ -9,6 +9,8 @@ costs only itself. A manifest already on the printer is read as far as its list 
 manifest there never stops another plugin's checks.
 """
 
+from bespok3d_contract import coded_refusal
+
 from ..conditions import VARIANT_SECTIONS, well_formed_variants
 from .errors import PlacementError
 from .install_sections import section_entries
@@ -37,13 +39,15 @@ def has_unreadable_install(manifest: dict) -> bool:
 
 
 def unreadable_install_refusal(plugin_id: str, manifest: dict) -> str | None:
-    """The sentence the user is shown when the plugin's install section cannot be read, or None."""
+    """The coded refusal the user is shown when the plugin's install section cannot be read, or
+    None."""
     if not has_unreadable_install(manifest):
         return None
-    return (
+    sentence = (
         f"{plugin_id} has a malformed install list, so it cannot be installed. "
         "Its maker needs to fix the plugin."
     )
+    return coded_refusal("unreadable_install", {"plugin": plugin_id}, sentence)
 
 
 def refuse_unreadable_install(plugin_id: str, manifest: dict) -> None:

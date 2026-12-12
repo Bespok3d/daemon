@@ -1,11 +1,13 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which plugins a batch leaves out, and the sentence the user reads for each one. A plugin is left
-out either because the printer settled it will not accept it, or because a plugin it needs is not on
-the printer at the moment its turn comes.
+"""Which plugins a batch leaves out, and the coded refusal the user reads for each one. A plugin is
+left out either because the printer settled it will not accept it, or because a plugin it needs is
+not on the printer at the moment its turn comes.
 """
 
 from pathlib import Path
+
+from bespok3d_contract import coded_refusal
 
 from ..safety import OperationKind
 from .dependencies import required_services, services_the_printer_can_serve
@@ -24,12 +26,15 @@ def services_already_on_the_printer(plugin_root: Path, batch_ids: frozenset[str]
 
 
 def _waiting_on(provider_id: str, kind: OperationKind) -> str:
-    """The words the app already shows for a plugin left out because the plugin it needs was left
-    out, kept identical here so one user never reads two dialects of the same sentence. An update
-    says it plainly instead: the plugin is on the printer, it just did not get the new version."""
+    """The coded refusal for a plugin left out because the plugin it needs was left out, the same
+    one the app writes when it leaves a plugin out itself, so one user never reads two dialects of
+    the same sentence. An update says it plainly instead: the plugin is on the printer, it just did
+    not get the new version."""
     if kind == OperationKind.UPDATE:
-        return f'not updated because "{provider_id}", which it needs, is not on the printer'
-    return f'not installed because "{provider_id}", which it needs, was not installed either'
+        sentence = f'not updated because "{provider_id}", which it needs, is not on the printer'
+        return coded_refusal("dependency_not_updated", {"plugin": provider_id}, sentence)
+    sentence = f'not installed because "{provider_id}", which it needs, was not installed either'
+    return coded_refusal("dependency_not_installed", {"plugin": provider_id}, sentence)
 
 
 def why_not_applied(

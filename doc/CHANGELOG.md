@@ -109,6 +109,13 @@ When plugins picked together conflict, the message no longer calls a plugin from
 installed. A plugin that needs several users the printer does not offer is now told so in correct
 plural words.
 
+A refusal the app can show (a plugin that does more than it asks permission for, an install list the
+printer cannot read, a web interface module the printer cannot host or that has the wrong name, a
+user the printer cannot run a service as, a missing service, a conflict, a printer with no managed
+services or kernel modules, and a plugin left out or not updated because one it needs did not land)
+now carries a code and, where it has them, the names it is about, next to the English sentence, so
+the app can say it in the user's language. An app older than this shows the coded text as it is.
+
 The daemon's README and contributing guide now link to the Bespok3d Discord, where Botspok3d
 answers questions about the docs.
 

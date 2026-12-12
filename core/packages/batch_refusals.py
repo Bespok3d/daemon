@@ -12,6 +12,8 @@ plugin already on the printer, never in what the printer is willing to hold.
 from dataclasses import replace
 from pathlib import Path
 
+from bespok3d_contract import REFUSAL_KIND_CONFLICT, REFUSAL_KIND_REQUIREMENT, coded_refusal
+
 from .. import jinni_client
 from .batch_plan import BatchPlan, Spec
 from .dependencies import installed_conflicts, provided_services, unsatisfied_requirements
@@ -37,7 +39,10 @@ def _conflict_reason(plugin_root: Path, manifest: dict, accepted: list[dict]) ->
     excluded = installed_conflicts(plugin_root, plugin_id, manifest)
     clashes = sorted({*excluded, *within, *same_destination})
 
-    return f"Conflicts with: {', '.join(clashes)}" if clashes else None
+    if not clashes:
+        return None
+    sentence = f"Conflicts with: {', '.join(clashes)}"
+    return coded_refusal(REFUSAL_KIND_CONFLICT, {"plugins": clashes}, sentence)
 
 
 def _requirement_reason(plugin_root: Path, manifest: dict, specs: list[Spec]) -> str | None:
@@ -52,7 +57,10 @@ def _requirement_reason(plugin_root: Path, manifest: dict, specs: list[Spec]) ->
     )
     missing = unsatisfied_requirements(plugin_root, plugin_id, manifest, siblings_provide)
 
-    return f"Requires a plugin that provides: {', '.join(missing)}" if missing else None
+    if not missing:
+        return None
+    sentence = f"Requires a plugin that provides: {', '.join(missing)}"
+    return coded_refusal(REFUSAL_KIND_REQUIREMENT, {"services": missing}, sentence)
 
 
 def _in_pick_order(specs: list[Spec], package_paths: list[Path]) -> list[Spec]:
@@ -67,10 +75,10 @@ def _in_pick_order(specs: list[Spec], package_paths: list[Path]) -> list[Spec]:
 def refused_packages(
     plugin_root: Path, specs: list[Spec], already_refused: dict[str, str], printer_flags: set[str],
 ) -> dict[str, str]:
-    """Which of the picked packages the printer will not accept, and the sentence the user is shown
-    for each. Settled before anything is written, so a package that cannot work never gets unpacked;
-    the plugins that were waiting on one of these are left out by the apply loop, which is the one
-    place that decides what is actually on the printer.
+    """Which of the picked packages the printer will not accept, and the coded refusal the user is
+    shown for each. Settled before anything is written, so a package that cannot work never gets
+    unpacked; the plugins that were waiting on one of these are left out by the apply loop, which is
+    the one place that decides what is actually on the printer.
 
     A package the plan already refused keeps its own reason and never counts as installed, so a
     plugin it excludes is not kept out by a plugin that is not going on the printer either."""

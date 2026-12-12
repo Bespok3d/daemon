@@ -14,6 +14,8 @@ in `permission_refusal.py`.
 
 from pathlib import Path
 
+from bespok3d_contract import coded_refusal
+
 from ..conditions import well_formed_variants
 from ..intent import placement_name
 from .manifest import installed_manifest_dirs, readable_manifest
@@ -97,8 +99,9 @@ def _ui_module_names(manifest: dict) -> set[str]:
 
 
 def ui_module_refusal(plugin_id: str, manifest: dict, printer_flags: set[str]) -> str | None:
-    """The sentence the user is shown when this package's UI module cannot go on this printer, or
-    None when it places none or places it as the printer accepts. The first broken rule wins."""
+    """The coded refusal the user is shown when this package's UI module cannot go on this
+    printer, or None when it places none or places it as the printer accepts. The first broken rule
+    wins."""
     module_names = _ui_module_names(manifest)
     if not module_names:
         return None
@@ -106,11 +109,17 @@ def ui_module_refusal(plugin_id: str, manifest: dict, printer_flags: set[str]) -
     rules = [
         (
             UI_MODULES_FLAG in printer_flags,
-            "Web interface modules are not supported on this printer",
+            coded_refusal(
+                "ui_modules_unsupported", {},
+                "Web interface modules are not supported on this printer",
+            ),
         ),
         (
             module_names == {expected_name},
-            f"{plugin_id} must name its web interface module {expected_name}",
+            coded_refusal(
+                "ui_module_misnamed", {"plugin": plugin_id, "module": expected_name},
+                f"{plugin_id} must name its web interface module {expected_name}",
+            ),
         ),
     ]
-    return next((sentence for rule_holds, sentence in rules if not rule_holds), None)
+    return next((refusal for rule_holds, refusal in rules if not rule_holds), None)

@@ -6,7 +6,8 @@ The app decides what the user sees from the status code and the detail shape alo
 contract, not an implementation detail: a plugin others depend on must come back as a 409 naming
 those others (the app offers "remove them too"), a plugin that is not installed as a 404, and a
 refusal that arrives while the printer is printing as a 409 the app turns into "not while printing".
-A package the printer will not place comes back as a 409 carrying the sentence the user is shown.
+A package the printer will not place comes back as a 409 carrying the coded refusal the app turns
+into the sentence the user is shown.
 An unexpected fault must not read as any of those, so it is a 422 and the app says so plainly.
 
 Every plugin id here is made up; no package is installed and no device is touched.
@@ -20,6 +21,7 @@ from api import app
 from api.routes import feeds as routes_feeds
 from core import packages as package_ops
 from core.packages.errors import BlockedActionError, DependentsError, MissingSettingError
+from tests.coded_refusals import decoded_refusal
 from tests.fake_owner import ISSUED_TOKEN
 from tests.package_fixtures import package_bytes
 
@@ -137,5 +139,7 @@ async def test_installing_a_package_the_printer_will_not_place_is_a_refusal_with
     assert response.status_code == 409
     detail = response.json()["detail"]
     assert detail["error"] == "placement"
-    assert detail["message"].startswith(f"{_A_PLUGIN} does more on the printer than it asks")
+    refusal = decoded_refusal(detail["message"])
+    assert refusal["code"] == "undeclared_permission"
+    assert refusal["params"] == {"plugin": _A_PLUGIN}
     assert feed_events[-1]["error"] == detail["message"]

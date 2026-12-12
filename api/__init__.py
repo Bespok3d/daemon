@@ -17,6 +17,7 @@ from core.watch.settings import load_settings
 from .middleware import BearerTokenMiddleware
 from .routes import router
 from .routes.active_watch import watch_runner
+from .routes.refusals import refusal_detail
 
 # Where daemon.py puts the enrollment certificate, under whatever data root this printer uses.
 # Its presence is how the daemon tells a printer from a dev run, so it has to follow the root.
@@ -104,6 +105,4 @@ app.include_router(router)
 @app.exception_handler(BlockedActionError)
 async def blocked_action_handler(_request: Request, exc: BlockedActionError) -> JSONResponse:
     """A refused op carries blocked-action TOKENS, never prose; the app localizes them."""
-    return JSONResponse(
-        status_code=409, content={"error": "blocked", "blocked_actions": exc.blocked},
-    )
+    return JSONResponse(status_code=409, content=refusal_detail(exc))

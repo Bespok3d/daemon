@@ -19,7 +19,7 @@ from ..schemas import (
     ReconfigureResponse,
     UninstallResponse,
 )
-from .refusals import refusal_detail
+from .refusals import dependents_detail, refusal_detail
 
 router = APIRouter()
 
@@ -76,8 +76,7 @@ async def uninstall_plugin(
     try:
         removed = await asyncio.to_thread(packages.uninstall, plugin_id, jinni_client.paths(), cascade, erase_data)  # noqa: E501
     except packages.DependentsError as exc:
-        detail = {"error": "dependents", "plugin_id": exc.plugin_id, "dependents": exc.dependents}
-        raise HTTPException(status_code=409, detail=detail) from exc
+        raise HTTPException(status_code=409, detail=dependents_detail(exc)) from exc
     except packages.IntegrityError as exc:
         raise HTTPException(status_code=409, detail=refusal_detail(exc)) from exc
     except FileNotFoundError as exc:
@@ -96,10 +95,9 @@ async def deactivate_plugin(plugin_id: str, cascade: bool = False) -> PluginDeac
     try:
         deactivated = await asyncio.to_thread(packages.deactivate, plugin_id, jinni_client.paths(), cascade)  # noqa: E501
     except packages.DependentsError as exc:
-        detail = {"error": "dependents", "plugin_id": exc.plugin_id, "dependents": exc.dependents}
-        raise HTTPException(status_code=409, detail=detail) from exc
+        raise HTTPException(status_code=409, detail=dependents_detail(exc)) from exc
     except packages.BlockedActionError as exc:
-        raise HTTPException(status_code=409, detail={"error": "blocked", "blocked_actions": exc.blocked}) from exc  # noqa: E501
+        raise HTTPException(status_code=409, detail=refusal_detail(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return PluginDeactivateResponse(ok=True, deactivated=deactivated)

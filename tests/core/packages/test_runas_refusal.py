@@ -13,6 +13,7 @@ from core.packages.batch_refusals import refused_packages
 from core.packages.errors import PlacementError
 from core.packages.runas_refusal import runas_refusal
 from protocol import runas_flag
+from tests.coded_refusals import decoded_refusal
 from tests.package_fixtures import package_bytes
 
 KLIPPER_HOST_FLAGS = {"managed-service", runas_flag("klipper")}
@@ -51,13 +52,15 @@ def test_a_class_the_printer_maps_is_accepted() -> None:
 def test_a_class_the_printer_does_not_map_is_refused() -> None:
     manifest = _service_manifest("octoeverywhere", "web")
 
-    assert '"web" user' in (runas_refusal("octoeverywhere", manifest, KLIPPER_HOST_FLAGS) or "")
+    refusal = decoded_refusal(runas_refusal("octoeverywhere", manifest, KLIPPER_HOST_FLAGS))
+    assert refusal["params"] == {"plugin": "octoeverywhere", "users": ["web"]}
 
 
 def test_a_real_user_name_instead_of_a_class_is_refused() -> None:
     manifest = _service_manifest("octoeverywhere", "lava")
 
-    assert '"lava" user' in (runas_refusal("octoeverywhere", manifest, KLIPPER_HOST_FLAGS) or "")
+    refusal = decoded_refusal(runas_refusal("octoeverywhere", manifest, KLIPPER_HOST_FLAGS))
+    assert refusal["params"] == {"plugin": "octoeverywhere", "users": ["lava"]}
 
 
 def test_a_runas_that_is_not_text_is_refused() -> None:
@@ -72,9 +75,10 @@ def test_install_refuses_a_class_the_printer_lacks_with_nothing_kept(
     monkeypatch.setattr(packages, "PLUGIN_ROOT", plugin_root)
     manifest = _service_manifest("octoeverywhere", "klipper")
 
-    with pytest.raises(PlacementError, match='"klipper" user'):
+    with pytest.raises(PlacementError) as refused:
         packages.install(_package(tmp_path, manifest), {})
 
+    assert decoded_refusal(str(refused.value))["params"]["users"] == ["klipper"]
     assert not (plugin_root / "octoeverywhere").exists()
 
 
@@ -85,7 +89,7 @@ def test_a_batch_refuses_a_class_the_printer_lacks(plugin_root: Path) -> None:
         plugin_root, [(Path("octoeverywhere.b3"), manifest)], {}, KLIPPER_HOST_FLAGS,
     )
 
-    assert '"nobody" user' in refused["octoeverywhere"]
+    assert decoded_refusal(refused["octoeverywhere"])["params"]["users"] == ["nobody"]
 
 
 def test_a_batch_accepts_a_class_the_printer_maps(plugin_root: Path) -> None:
@@ -105,9 +109,10 @@ def test_every_unmet_class_is_named_once() -> None:
         {"name": "three", "command": "/opt/three", "runas": "web"},
     ]
 
-    sentence = runas_refusal("octoeverywhere", manifest, KLIPPER_HOST_FLAGS) or ""
+    refusal = decoded_refusal(runas_refusal("octoeverywhere", manifest, KLIPPER_HOST_FLAGS))
 
-    assert 'run services as the "nobody" and "web" users' in sentence
+    assert refusal["params"]["users"] == ["nobody", "web"]
+    assert 'run services as the "nobody" and "web" users' in refusal["message"]
 
 
 def test_three_unmet_classes_read_as_a_list() -> None:
@@ -117,7 +122,9 @@ def test_three_unmet_classes_read_as_a_list() -> None:
         {"name": "three", "command": "/opt/three", "runas": "daemon"},
     ]
 
-    sentence = runas_refusal("octoeverywhere", manifest, KLIPPER_HOST_FLAGS) or ""
+    sentence = decoded_refusal(runas_refusal("octoeverywhere", manifest, KLIPPER_HOST_FLAGS))[
+        "message"
+    ]
 
     assert 'as the "daemon", "nobody" and "web" users' in sentence
     assert "may add them." in sentence
