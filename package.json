@@ -5,6 +5,6 @@
   "license": "AGPL-3.0-or-later",
   "devDependencies": {
     "@bespok3d/contract": "0.1.4",
-    "@bespok3d/tooling": "0.1.6"
+    "@bespok3d/tooling": "0.1.7"
   }
 }
