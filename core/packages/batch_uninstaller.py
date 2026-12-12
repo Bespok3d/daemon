@@ -49,7 +49,7 @@ def run_uninstall_batch(plugin_root: Path, plugin_ids: list[str], vars: dict[str
         refuse_while_cut_off(plugin_dir)
     present = [plugin_dir.name for plugin_dir in selected_dirs if plugin_dir.exists()]
     if not present:
-        return []
+        return [_uninstall_one(plugin_root, plugin_id, vars, []) for plugin_id in plugin_ids]
     closure: list[str] = []
     for plugin_id in present:
         collect_removal_closure(plugin_root, plugin_id, closure)
@@ -61,7 +61,7 @@ def run_uninstall_batch(plugin_root: Path, plugin_ids: list[str], vars: dict[str
     restart_commands = removal_restart_commands(plugin_root, closure, vars)
     removed: list[str] = []
     results: list[dict] = []
-    for plugin_id in present:
+    for plugin_id in plugin_ids:
         results.append(_uninstall_one(plugin_root, plugin_id, vars, removed))
     if restart_commands:
         only = present[0] if len(present) == 1 else None

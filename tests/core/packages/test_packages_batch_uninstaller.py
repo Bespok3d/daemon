@@ -144,3 +144,30 @@ def test_uninstall_batch_reports_a_selected_dependent_removed_with_its_provider(
     assert overlay_result["ok"] is True
     assert overlay_result["skipped"] is False
     assert not (tmp_path / "overlay").exists()
+
+
+def test_uninstall_batch_says_a_selected_plugin_that_is_not_installed_is_not_installed(
+    tmp_path: Path, monkeypatch: MP,
+) -> None:
+    monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
+    _write_plugin(tmp_path, "camera")
+
+    results = packages.uninstall_batch(["ghost", "camera"], {})
+
+    by_id = {entry["plugin_id"]: entry for entry in results}
+    assert by_id["ghost"]["ok"] is True
+    assert by_id["ghost"]["skipped"] is True
+    assert by_id["ghost"]["reason"] == "not installed"
+    assert by_id["camera"]["skipped"] is False
+    assert not (tmp_path / "camera").exists()
+
+
+def test_uninstall_batch_of_only_plugins_not_installed_answers_each_of_them(
+    tmp_path: Path, monkeypatch: MP,
+) -> None:
+    monkeypatch.setattr(packages, "PLUGIN_ROOT", tmp_path)
+
+    results = packages.uninstall_batch(["ghost", "phantom"], {})
+
+    assert [entry["plugin_id"] for entry in results] == ["ghost", "phantom"]
+    assert all(entry["skipped"] and entry["reason"] == "not installed" for entry in results)
