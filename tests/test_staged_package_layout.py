@@ -13,8 +13,11 @@ import json
 import subprocess
 from pathlib import Path
 
+import bespok3d_patch
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STAGING_SCRIPT = REPO_ROOT / "scripts" / "stage-package.sh"
+SHARED_ENGINE_SOURCE = Path(bespok3d_patch.__file__).resolve().parent
 
 
 def staged_package_dir() -> Path:
@@ -39,3 +42,15 @@ def test_no_wheels_are_staged_by_hand_because_the_bake_owns_that_payload() -> No
     package = staged_package_dir()
 
     assert not (package / "files" / "wheels").exists()
+
+
+def test_the_patch_engine_ships_where_the_daemon_looks_for_it() -> None:
+    package = staged_package_dir()
+    engine = package / "files" / "lib_bespok3d" / "python" / "bespok3d_patch"
+
+    assert _module_names(engine) == _module_names(SHARED_ENGINE_SOURCE)
+
+
+def _module_names(engine_dir: Path) -> set[str]:
+    """Every module of the engine: one missing from the package breaks an import on the printer."""
+    return {module.name for module in engine_dir.glob("*.py")}

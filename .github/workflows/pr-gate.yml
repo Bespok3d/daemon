@@ -3,19 +3,12 @@
 name: pr-gate
 
 # Every pull request runs the daemon's own check suite: ruff, strict mypy and pytest on Python 3.11,
-# plus the shared em-dash and workflow-pinning guards. Those two guards live in lib_bespok3d, mounted
-# here as a git submodule, so the checkout must fetch it.
+# plus the shared em-dash, workflow-pinning and release-trigger guards. Those guards ship in the npm
+# package @bespok3d/tooling, pinned in package.json, so the job installs it with `npm ci`.
 #
-# lib_bespok3d is public, so the submodule fetch needs no secret. The submodule URL in .gitmodules is
-# relative, so in CI it resolves against this repo's HTTPS origin. The main checkout keeps
-# persist-credentials off, so GITHUB_TOKEN is not left in git config for the fetch to reuse.
-#
-# This is a check-only run: it never builds, packs, signs or publishes, so the signing key is never in
-# scope. The single secret it holds is the submodule read token. It is deliberately NOT named
-# pr-build.yml: that name is reserved for a b3-builder preview build, which the pinning guard forbids
-# from holding any secret at all. See the go-public finding: swap this token for a read-only one, or make
-# lib_bespok3d public, before external forks open PRs (a fork PR receives no secret and its checkout of
-# the private submodule would fail).
+# This is a check-only run: it never builds, packs, signs or publishes, and it holds no secret. It is
+# deliberately NOT named pr-build.yml: that name is reserved for a b3-builder preview build, which the
+# pinning guard forbids from holding any secret at all.
 on:
   pull_request:
   push:
@@ -25,15 +18,18 @@ jobs:
   gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          submodules: false
           persist-credentials: false
 
-      - name: Fetch the shared-tooling submodule
-        run: git submodule update --init --recursive
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
 
-      - uses: actions/setup-python@v5
+      - name: Install the shared gate tooling
+        run: npm ci
+
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 

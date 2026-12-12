@@ -20,15 +20,14 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENV="$REPO_DIR/.venv"
 
 # The detectors that enforce a workspace-wide rule live in one place and are invoked by every repo's
-# gate. See lib_bespok3d/tooling/README.md. This is the only line that knows where they are.
-B3D_TOOLING="${B3D_TOOLING:-$REPO_DIR/lib_bespok3d/tooling}"
-# lib_bespok3d is a submodule. A clone made without it leaves an empty directory here, so say what
-# is actually wrong instead of letting every check below fail on a missing file.
+# gate: the npm package @bespok3d/tooling, an exact-pinned devDependency in package.json. This is the
+# only line that knows where they are. `|| true` because a missing install must reach the message below
+# instead of ending the script silently under `set -e`.
+B3D_TOOLING="${B3D_TOOLING:-$(cd "$REPO_DIR" && npx --no-install b3d-tooling-path 2> /dev/null || true)}"
 if [ ! -f "$B3D_TOOLING/em-dash-guard.mjs" ] || [ ! -f "$B3D_TOOLING/release-trigger-detector.mjs" ]; then
-    echo "The shared gate helpers are missing or older than the checks this gate runs:" >&2
-    echo "the lib_bespok3d submodule is not checked out, or is pinned to an older commit." >&2
-    echo "Run this once from the repo root, then try again:" >&2
-    echo "  git submodule sync --recursive && git submodule update --init --recursive" >&2
+    echo "The shared gate helpers (@bespok3d/tooling) are not installed, or are older than the checks" >&2
+    echo "this gate runs. Run this once from the repo root, then try again:" >&2
+    echo "  npm ci" >&2
     echo "See CONTRIBUTING.md for the full environment setup." >&2
     exit 1
 fi
@@ -73,8 +72,15 @@ fi
 if [ ! -d "$VENV" ]; then
     echo "Creating .venv ($("$PYTHON_BIN" --version 2>&1))..."
     "$PYTHON_BIN" -m venv "$VENV"
+fi
+# An existing .venv must follow a changed pin too (bespok3d-contract is staged from it), so the install
+# runs again whenever a requirements file is newer than the last install.
+INSTALLED_STAMP="$VENV/.requirements-installed"
+if [ ! -f "$INSTALLED_STAMP" ] || [ requirements.txt -nt "$INSTALLED_STAMP" ] \
+    || [ requirements-dev.txt -nt "$INSTALLED_STAMP" ]; then
     echo "Installing dependencies..."
     "$VENV/bin/pip" install --quiet -r requirements.txt -r requirements-dev.txt
+    touch "$INSTALLED_STAMP"
 fi
 
 echo "Daemon gate (Python $("$VENV/bin/python" --version 2>&1 | awk '{print $2}'))"

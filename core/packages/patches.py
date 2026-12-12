@@ -13,14 +13,14 @@ fragment builds on an earlier one (klipper-motion patches toolhead.py four times
 result is WRITTEN back through the jinni once. Undoing it is `patch_reversion`'s.
 """
 
-import re
 import shutil
 from pathlib import Path
 
 from .. import jinni_client
 from ..results import MAX_OUTPUT_BYTES, item, phase
 from . import baseline
-from .patch_tool import run_fragment
+from .patch_refusal import actual_context, refusal
+from .patch_tool import FRAGMENT_ENCODING, fragment_outcome
 from .user_vars import expand
 
 
@@ -32,62 +32,27 @@ def _normalize_line_endings(path: Path) -> bool:
     return True
 
 
-def _actual_context(target: Path, patch_file: Path, crlf_was_stripped: bool = False) -> str:
-    if not target.exists():
-        return ""
-    text = patch_file.read_text(errors="replace")
-    match = re.search(r"@@ -(\d+)", text)
-    if not match:
-        return ""
-    start_line = int(match.group(1))
-    lines = target.read_text(errors="replace").splitlines()
-    window_start = max(0, start_line - 6)
-    window_end = min(len(lines), start_line + 20)
-    numbered = "\n".join(
-        f"{window_start + line_offset + 1:4d}  {lines[window_start + line_offset]}"
-        for line_offset in range(window_end - window_start)
-    )
-    note = " [CRLF stripped before patch]" if crlf_was_stripped else ""
-    return f"--- actual file (lines {window_start + 1}-{window_end}){note} ---\n{numbered}"
-
-
-def _collect_rej(work_path: Path) -> str:
-    rej_path = work_path.parent / (work_path.name + ".rej")
-    if not rej_path.exists():
-        return ""
-    rej_text = rej_path.read_text(errors="replace")
-    rej_path.unlink(missing_ok=True)
-    return f"\n--- rejected hunks ---\n{rej_text}"
-
-
-def _drop_the_mismatch_backup(work_path: Path) -> None:
-    """GNU patch keeps a copy of what it could not patch (`--backup-if-mismatch`, on by default),
-    so a refused fragment leaves a `.orig` beside the working copy, INSIDE the tree that holds the
-    printer's only copies of its own stock files. That tree has to stay nothing but stock copies.
-    BusyBox patch on the printer writes no backup, which is why this litter only ever appeared
-    where the tests and the build run. It goes the same way the rejected hunks do."""
-    work_path.with_name(work_path.name + ".orig").unlink(missing_ok=True)
-
-
-def _apply_fragment(work_path: Path, patch_file: Path, patch_rel: str, crlf_stripped: bool) -> dict:
+def _apply_fragment(
+    work_path: Path, patch_file: Path, target_name: str, crlf_stripped: bool
+) -> dict:
     """Apply one diff fragment to the working copy IN PLACE, so the next fragment for the same file
-    builds on it (the old in-place cumulative patching, now on a bespok3d-tree copy). The item is
-    named for the fragment, so a conflict points at the exact diff to re-author.
+    builds on it. The item is named for the fragment and its refusal for the file, so a conflict
+    points at the exact diff to re-author and the file the user has to be told about.
 
-    Applied under the same rules the fragment was PROVED to fit under (`run_fragment`), because
-    a probe and an apply that disagree hand the user a refusal nobody can act on. Asking BusyBox
-    patch to skip an already-applied hunk (`-N`) made it read a plain addition at the end of a file
-    as a reversed patch and reject it, on a file the very same BusyBox patch took without that
-    flag: the printer refused a base package it had just proved fitted. Nothing needs the flag
-    here, since every fragment goes onto a fresh copy of the file's own kept original."""
-    result = run_fragment(work_path, patch_file, reverse=False)
-    raw = (result.stdout + result.stderr).decode(errors="replace") + _collect_rej(work_path)
-    _drop_the_mismatch_backup(work_path)
-    ok = result.returncode == 0
-    context = _actual_context(work_path, patch_file, crlf_stripped) if not ok else ""
-    raw += f"\n{context}" if context else ""
+    Applied by the same function that PROVED the fragment fits (`fragment_outcome`), because a probe
+    and an apply that disagree hand the user a refusal nobody can act on. A hunk that fails leaves
+    the others applied, as `patch -f` did; the half-edited copy never reaches the device (see
+    `_write_back`)."""
+    working_text = work_path.read_bytes().decode(*FRAGMENT_ENCODING)
+    outcome = fragment_outcome(working_text, patch_file, reverse=False)
+    work_path.write_bytes(outcome.text.encode(*FRAGMENT_ENCODING))
+    fragment_name = f"patch {patch_file.name}"
+    if outcome.applied:
+        return item(fragment_name, ok=True, output="")
+    file_refusal = f"{target_name}: {refusal(patch_file, outcome)}"
+    raw = f"{file_refusal}\n{actual_context(work_path, patch_file, crlf_stripped)}"
     output = raw[:MAX_OUTPUT_BYTES] + ("…" if len(raw) > MAX_OUTPUT_BYTES else "")
-    return item(f"patch {Path(patch_rel).name}", ok=ok, output=output.strip())
+    return item(fragment_name, ok=False, output=output.strip())
 
 
 def _write_back(target: Path, work_path: Path, pristine_path: Path, plugin_dir: Path, applied: bool) -> dict | None:  # noqa: E501
@@ -120,8 +85,10 @@ def _patch_target(target: str, fragments: list[dict], plugin_dir: Path, vars: di
     work_path = pristine_path.parent / (pristine_path.name + baseline.WORK_COPY_SUFFIX)
     shutil.copy2(pristine_path, work_path)
     crlf_stripped = _normalize_line_endings(work_path)
-    items = [_apply_fragment(work_path, plugin_dir / fragment["patch"], fragment["patch"], crlf_stripped)  # noqa: E501
-             for fragment in fragments]
+    items = [
+        _apply_fragment(work_path, plugin_dir / fragment["patch"], target_path.name, crlf_stripped)
+        for fragment in fragments
+    ]
     write_failure = _write_back(target_path, work_path, pristine_path, plugin_dir,
                                 all(fragment_item["ok"] for fragment_item in items))
     work_path.unlink(missing_ok=True)

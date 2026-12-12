@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Lay the daemon out as a plugin source dir so b3-builder can pack, stamp and SIGN it exactly like
 # every other plugin ("b3 zero", ADR-0030). The daemon keeps its natural Python layout at the repo
-# root (version.py, daemon.py, api/, core/, protocol/, the autostart scripts), which is not the shape
-# a packer reads, so this stages the DEPLOYABLE subset into the shape every plugin repo already
-# stores on disk: dist/package/bespok3d-daemon/{manifest.json, files/, doc/}.
+# root (version.py, daemon.py, api/, core/, protocol/, the autostart scripts, and the patch engine from
+# the bespok3d-contract distribution), which is not the shape a packer reads, so this stages the
+# DEPLOYABLE subset into the shape every plugin repo already stores on disk:
+# dist/package/bespok3d-daemon/{manifest.json, files/, doc/}.
 #
 # The only thing that stays different from a normal plugin is WHO installs it: the adapter puts this
 # package on the printer at enrollment, the daemon never installs itself.
@@ -17,7 +18,7 @@
 # daemon's Python deps in the payload so the printer never reaches pypi; inside files/ it is the
 # list the venv provisioning reads back off the installed tree on the printer.
 #
-# Requires: jq.
+# Requires: jq, and the gate's .venv (scripts/check.sh builds it from requirements.txt).
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -49,6 +50,19 @@ for tree in api core protocol; do
         cp -p "$REPO_DIR/$rel" "$files_root/$rel"
       done
 done
+
+# The patch engine comes from the pinned bespok3d-contract distribution installed in the gate's .venv.
+# It ships at lib_bespok3d/python beside the daemon's own modules: the on-printer path that
+# core/shared_library.py puts on sys.path, unchanged so already-enrolled printers keep importing it.
+venv_python="$REPO_DIR/.venv/bin/python"
+[ -x "$venv_python" ] || { echo "ERROR: no .venv; run scripts/check.sh first." >&2; exit 1; }
+engine_source=$("$venv_python" -I -c 'import pathlib, bespok3d_patch; print(pathlib.Path(bespok3d_patch.__file__).parent)')
+engine_target="$files_root/lib_bespok3d/python/bespok3d_patch"
+( cd "$engine_source" && find . -type f -name '*.py' ! -path '*/__pycache__/*' ) \
+  | while read -r rel; do
+      mkdir -p "$engine_target/$(dirname "$rel")"
+      cp -p "$engine_source/$rel" "$engine_target/$rel"
+    done
 
 # Ship only the user-facing docs to the printer; the contributor docs (architecture, engineering-rules)
 # stay in doc/ and are not staged.

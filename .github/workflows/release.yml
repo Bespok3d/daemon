@@ -24,16 +24,16 @@ jobs:
       actions: read
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          submodules: false
           persist-credentials: false
-      - name: Fetch shared-tooling submodule
-        run: |
-          git config --global url."https://x-access-token:${{ secrets.MAIN_INDEX_TOKEN }}@github.com/".insteadOf "https://github.com/"
-          git submodule update --init --recursive
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - name: Install the shared gate tooling
+        run: npm ci
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Check selected daemon tag
@@ -43,7 +43,7 @@ jobs:
       - name: Daemon gate
         run: bash scripts/check.sh
       - id: release
-        uses: Bespok3d/b3-builder@1c4dcd5b89f04d64bfd4b3390fd37ba390f88b9d
+        uses: Bespok3d/b3-builder@33d47fb3ea1ecfdec26df77d0fc8c3a0db962692 # v0.1.1
         with:
           managed-release: 'true'
           manifest-path: manifest.json

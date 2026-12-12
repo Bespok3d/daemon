@@ -6,6 +6,7 @@ Its pidfile sits under /userdata, which survives a reboot, so on the next start 
 belongs to whatever process the kernel handed it to next. These run the script's guard against a
 real process with a made-up entry in the process table and check which one is still alive after.
 """
+import shlex
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -31,7 +32,7 @@ def bystander() -> Iterator[subprocess.Popen[bytes]]:
 
 def signal_through_the_script(process_table: Path, pid: int) -> None:
     subprocess.run(
-        ["sh", "-c", f". {INIT_SCRIPT}; kill_if_our_daemon {pid}"],
+        ["sh", "-c", f". {shlex.quote(str(INIT_SCRIPT))}; kill_if_our_daemon {pid}"],
         env={"PROC_ROOT": str(process_table), "PATH": "/usr/bin:/bin"},
         check=True,
     )
@@ -73,8 +74,9 @@ SCRUB_BOTH_LOGS = 'LOG_FILE="$1"; scrub_log_tokens "$1"; scrub_log_tokens "$1.pr
 
 
 def scrub_through_the_script(daemon_log: Path) -> None:
+    scrub_command = f". {shlex.quote(str(INIT_SCRIPT))}; {SCRUB_BOTH_LOGS}"
     subprocess.run(
-        ["sh", "-c", f". {INIT_SCRIPT}; {SCRUB_BOTH_LOGS}", "scrub", str(daemon_log)],
+        ["sh", "-c", scrub_command, "scrub", str(daemon_log)],
         env={"PATH": "/usr/bin:/bin"},
         check=True,
     )

@@ -25,6 +25,7 @@ from .file_drift import refuse_changed_package
 from .install_refusals import (
     refuse_and_discard,
     refuse_unmet_dependencies,
+    refuse_unsafe_placements,
     refuse_unset_settings,
 )
 from .integrity import IntegrityError
@@ -122,6 +123,7 @@ def run_install(
         plugin_root, package_path)
     plugin_id: str = manifest["name"]
     refuse_unmet_dependencies(plugin_root, plugin_dir, plugin_id, manifest)
+    refuse_unsafe_placements(plugin_root, plugin_dir, plugin_id, manifest)
 
     notify = on_phase or _noop_phase
     extract_items = [item(f"Extracted {file_count} files", ok=True)]

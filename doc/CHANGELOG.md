@@ -2,6 +2,21 @@
 
 ## 0.16.0
 
+A plugin can now add a module to the printer's web interface. It must ask for the ui-module
+permission, the module must carry the plugin's own name, and the printer's adapter must say it can
+host one. Otherwise the printer refuses the plugin and tells you why.
+
+Two plugins that place a file of the same kind under the same name can no longer both be installed.
+The second one is refused before anything is written, and the app names the plugin already holding
+that file.
+Before, the second one took the first one's file, and removing either plugin removed it for both.
+
+The printer now puts plugin changes on its own files itself, the same way on every machine, and no
+longer needs the `patch` program. The patched files stay byte for byte what they were.
+
+The printer now asks its adapter where plugin boot scripts go, so a printer that boots another way
+can say so. A printer with an older adapter keeps the boot script paths it always had.
+
 Removing Bespok3d can now take its settings and data with it, when you choose to: the printer then
 removes the whole Bespok3d config folder, plugin data and your own config files there included,
 after every plugin is gone. Without that choice nothing changes, and they stay. A printer whose

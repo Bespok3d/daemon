@@ -21,8 +21,13 @@ from core.autostart import autostart_additions, kmodule_ops, service_ops
 DATA_DIR_TEMPLATE = "$BESPOK3D/var/lib/{name}"
 
 
+def placement_name(placement: dict) -> str:
+    """The file name a placement lands under: its `name`, or the basename of its `src`."""
+    return placement.get("name") or PurePosixPath(placement["src"]).name
+
+
 def _placement_target(placement: dict) -> tuple[str, str]:
-    target_name = placement.get("name") or PurePosixPath(placement["src"]).name
+    target_name = placement_name(placement)
     destination = jinni_client.placement_destination(placement["class"], target_name)
     return destination, target_name
 
@@ -80,7 +85,7 @@ def _require_stable_variant_names(place_entries: list[dict]) -> None:
 
 def _kernel_module_names(place_entries: list[dict]) -> set[str]:
     return {
-        entry.get("name") or PurePosixPath(entry["src"]).name
+        placement_name(entry)
         for entry in place_entries
         if entry.get("class") == "kernel-module"
     }

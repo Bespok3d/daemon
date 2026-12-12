@@ -28,7 +28,7 @@ Six steps. A change is ready for review when all six are done and the gate is gr
 
 | Tool | Why | macOS | Linux |
 | --- | --- | --- | --- |
-| git 2.23 or newer | `git switch` and cloning submodules in one pass | preinstalled, or `brew install git` | `sudo apt install git` |
+| git 2.23 or newer | `git switch` | preinstalled, or `brew install git` | `sudo apt install git` |
 | Python 3.11 | the printer's runtime; the gate pins it and refuses to run on another version | `brew install python@3.11`, or `brew install uv` | install `uv` (`curl -LsSf https://astral.sh/uv/install.sh \| sh`) and the gate provisions 3.11 itself |
 | Node 20 or newer | runs the shared detectors (the em-dash guard, workflow pinning) | `brew install node` | `nvm install 20`; distro packages are usually older than 20 |
 | GitHub CLI (optional) | opens the pull request from the terminal | `brew install gh` | see [cli.github.com](https://cli.github.com) |
@@ -37,30 +37,23 @@ You also need an SSH key on your GitHub account (`ssh -T git@github.com` should 
 access to the Bespok3d org: these repos are private during the beta, so ask the maintainer to add you
 before you clone.
 
-The gate builds its own Python tool venv under `lib_bespok3d/tooling/` the first time you run it.
-Nothing is installed into your system Python.
+The gate builds its own Python venv in `.venv/` the first time you run it. Nothing is installed into
+your system Python.
 
-### 2. Clone with the submodule
+### 2. Clone and install the gate tooling
 
-`lib_bespok3d` carries the shared gate helpers and the workspace detectors, and nothing in this repo
-checks out green without it. Changes are made on `dev`, so clone that branch:
+The shared gate helpers and the workspace detectors ship as the npm package `@bespok3d/tooling`, pinned
+in `package.json`; the shared Python packages come from `bespok3d-contract` on PyPI, pinned in
+`requirements.txt`. Changes are made on `dev`, so clone that branch:
 
 ```sh
-git clone --recurse-submodules --branch dev git@github.com:Bespok3d/daemon.git
+git clone --branch dev git@github.com:Bespok3d/daemon.git
 cd daemon
+npm ci
 ```
 
-Already cloned, or seeing `lib_bespok3d/tooling/gate-lib.sh: No such file or directory`? Run this
-once from the repo root:
-
-```sh
-git submodule sync --recursive && git submodule update --init --recursive
-```
-
-The `sync` half matters on an existing clone: it repoints the submodule at the relative URL, so the
-submodule is fetched over whatever protocol you cloned this repo with. Without it, a clone made over
-SSH still tries to fetch the submodule over HTTPS and stops at a `Username for 'https://github.com':`
-prompt.
+Seeing `The shared gate helpers (@bespok3d/tooling) are not installed`? Run `npm ci` once from the
+repo root.
 
 ### 3. Branch off `dev`
 
