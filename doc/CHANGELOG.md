@@ -24,7 +24,7 @@ jinni is too old to remove them says so before anything is removed, so it is nev
 down.
 
 The note at the top of the packaging script no longer points to a second file list that does not
-exist: the script is the only list of what the daemon ships. Nothing changes on the printer.
+exist: the printer gets whatever the package holds. Nothing changes on the printer.
 
 ## 0.15.0
 
