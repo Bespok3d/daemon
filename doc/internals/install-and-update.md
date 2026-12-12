@@ -163,12 +163,19 @@ Install, update, batch update, reconfigure, file restore and recovery after OTA 
   and recovery, and writes the stock copies back over the printer's files, so the runtime user must
   not change or rename any of them.
 - a plugin root runs anything from (a service with no `runas` or `root`, a kernel module, an older
-  `start` command, a top-level `stop` command, a link into an init.d folder, a `system-bin`
-  placement: `core/packages/root_runs.py`) stays root's whole, data folders included, and is taken
+  `start` command, a top-level `stop` command, a link into an init.d folder or into a system folder
+  such as /etc or /usr, a `system-bin` placement in any variant: `core/packages/root_runs.py`) stays
+  root's whole, data folders included, and is taken
   back from the runtime user if an older daemon gave it away. A file the runtime user could change
   there would let it run code as root. Mode 755 keeps every file readable, so Klipper still reads
   the configs such a plugin places. A plugin that mixes a root part with a part running as another
-  user therefore keeps that part's data root's too: such parts ship as separate plugins.
+  user therefore keeps that part's data root's too: such parts ship as separate plugins. A link
+  target is judged where it lands, with the printer's layout and the plugin's settings filled in and
+  `..` resolved; a target that still names no absolute folder, or a folder above a system folder,
+  counts as root's. Every link the printer recorded wiring for the plugin (`wiring.json`) is judged
+  too, its own boot script registrations aside, so a link an earlier setting aimed at a system
+  folder still counts after a reconfigure. Saved settings that cannot be read keep the plugin root's
+  and fail the step.
 
 Reconfigure puts the owners right before it runs the start commands. Every daemon start also runs
 the ownership step over every installed plugin (`core/packages/ownership_mend.py`), so a plugin an

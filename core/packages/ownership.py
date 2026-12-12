@@ -22,11 +22,11 @@ from .. import jinni_client
 from ..intent import DATA_DIR_TEMPLATE, normalize_install
 from ..results import item, phase
 from .daemon_records import daemon_record_paths, seal_daemon_records
-from .init_scripts import boot_script_sources
+from .init_scripts import boot_script_placements
 from .members import stays_inside_its_parent_dir
 from .owned_tree import chown_tree, root_owner
 from .root_only import boot_script_chain, seal_root_only
-from .root_runs import root_runs_plugin_files
+from .root_runs import root_runs_installed_plugin
 from .user_vars import expand
 
 PLUGIN_MODE = "755"
@@ -38,11 +38,16 @@ def fix_ownership(plugin_dir: Path, manifest: dict, vars: dict[str, str]) -> dic
     raw_install = manifest.get("install", {})
     items = [_chmod_plugin(plugin_dir)]
     try:
-        boot_scripts = sorted(boot_script_sources(plugin_dir, raw_install))
+        boot_placements = boot_script_placements(plugin_dir, raw_install)
     except Exception as unanswered:  # noqa: BLE001 - the jinni names the boot scripts; reported
         items.append(item("boot scripts located", ok=False, output=str(unanswered)))
         return phase("ownership", "Permissions", items)
-    if root_runs_plugin_files(manifest):
+    boot_scripts = sorted(placement["source"] for placement in boot_placements)
+    registrations = {placement["destination"] for placement in boot_placements}
+    root_runs, settings_items = root_runs_installed_plugin(
+        plugin_dir, manifest, vars, registrations)
+    items.extend(settings_items)
+    if root_runs:
         items.extend(_keep_for_root(plugin_dir, raw_install, vars))
     elif runtime_user:
         items.append(_seal_records(plugin_dir))

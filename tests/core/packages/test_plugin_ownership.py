@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 
 from core import packages
-from core.packages import reconfigurer
+from core.packages import ownership, reconfigurer
 from core.packages.daemon_records import RECORD_FILES
 from core.packages.manifest import readable_manifest
 from core.packages.ownership import fix_ownership
@@ -230,3 +230,38 @@ def test_reconfigure_puts_owners_right_before_root_runs_the_start_commands(
     packages.reconfigure(PLUGIN_ID, printer.vars, NEW_SETTINGS)
 
     assert steps == ["owners", "start commands"]
+
+
+def test_a_link_a_saved_setting_aims_at_a_system_folder_keeps_the_plugin_for_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plugin_dir = tmp_path / "rules"
+    plugin_dir.mkdir()
+    (plugin_dir / "user_vars.json").write_text('{"RULES_FOLDER": "/etc/udev/rules.d"}')
+    link = {"from": "files/99.rules", "to": "$RULES_FOLDER/99-cam.rules"}
+    taken_back: list[Path] = []
+    monkeypatch.setattr(ownership, "chown_tree",
+                        lambda tree, _owner, _kept: taken_back.append(tree))
+    monkeypatch.setattr(ownership.jinni_client, "variant_facts", dict)
+
+    phase = fix_ownership(plugin_dir, {"install": {"symlinks": [link]}}, {"RUNTIME_USER": "lava"})
+
+    assert taken_back == [plugin_dir]
+    assert "rules kept for root" in [entry["label"] for entry in phase["items"]]
+
+
+def test_unreadable_saved_settings_keep_the_plugin_for_root_and_say_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plugin_dir = tmp_path / "worker"
+    plugin_dir.mkdir()
+    (plugin_dir / "user_vars.json").write_text("{not json")
+    taken_back: list[Path] = []
+    monkeypatch.setattr(ownership, "chown_tree",
+                        lambda tree, _owner, _kept: taken_back.append(tree))
+    monkeypatch.setattr(ownership.jinni_client, "variant_facts", dict)
+
+    phase = fix_ownership(plugin_dir, {"install": {}}, {"RUNTIME_USER": "lava"})
+
+    assert taken_back == [plugin_dir]
+    assert not phase["ok"]

@@ -48,16 +48,21 @@ def write_init_script(
 
 
 def boot_script_sources(plugin_dir: Path, raw_install: dict) -> set[str]:
-    """Where, inside the plugin, each boot script its install declares is written. A place the
+    """Where, inside the plugin, each boot script its install declares is written."""
+    return {placement["source"] for placement in boot_script_placements(plugin_dir, raw_install)}
+
+
+def boot_script_placements(plugin_dir: Path, raw_install: dict) -> list[dict[str, str]]:
+    """Where each boot script its install declares is written and registered for boot. A place the
     write would refuse holds no boot script, so it is left out."""
     placements = [
         *(service_placement(service) for service in raw_install.get("service", [])),
         *(kmodule_placement(kmodule) for kmodule in raw_install.get("kmodule", [])),
     ]
-    return {
-        placement["source"] for placement in placements
+    return [
+        placement for placement in placements
         if _is_the_scripts_own_path(plugin_dir, placement["source"], placement["script"])
-    }
+    ]
 
 
 def _is_the_scripts_own_path(plugin_dir: Path, source: str, script_name: str) -> bool:
