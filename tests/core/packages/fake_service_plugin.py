@@ -3,14 +3,11 @@
 """A made-up plugin with a service, a data folder and links, on a fake printer.
 
 The printer is a FakeKlipperJinni that writes boot scripts and records the commands it is asked to
-run instead of running them. The runtime user is made up too: the test machine has no `lava`, so
-its ids come from a fake user database, and the hand-over to it is recorded rather than done (only
-root can give a file to another user).
+run instead of running them. The runtime user is made up too, and every hand-over to it or back to
+root is recorded rather than done.
 """
 
 import json
-import os
-import types
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -18,13 +15,11 @@ import pytest
 
 from core import jinni_client, packages
 from protocol import ActionResult, runas_flag
+from tests.core.packages.hand_over_recorder import RUNTIME_USER, record_hand_overs, record_seals
 from tests.fakes import FakeKlipperJinni
 from tests.package_fixtures import package_bytes
 
 PLUGIN_ID = "spool-worker"
-RUNTIME_USER = "lava"
-RUNTIME_UID = 4242
-RUNTIME_GID = 4243
 SERVICE = "worker"
 BOOT_SCRIPT = f"etc/init.d/s65{SERVICE}"
 AUTOSTART_LINK = f"etc/init.d/autostart/s65{SERVICE}"
@@ -86,37 +81,9 @@ def printer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Printer:
         "BESPOK3D": str(b3d), "BESPOK3D_KLIPPER": str(b3d / "config"), "RUNTIME_USER": RUNTIME_USER,
     }
     fake = Printer(plugin_root, printer_vars, jinni)
-    _record_hand_overs(monkeypatch, fake)
-    _record_seals(monkeypatch, fake.sealed_for_root)
+    record_hand_overs(monkeypatch, fake.given_to_runtime_user, fake.taken_back_for_root)
+    record_seals(monkeypatch, fake.sealed_for_root)
     return fake
-
-
-def _record_hand_overs(monkeypatch: pytest.MonkeyPatch, fake: Printer) -> None:
-    users = {RUNTIME_USER: types.SimpleNamespace(pw_uid=RUNTIME_UID)}
-    groups = {RUNTIME_USER: types.SimpleNamespace(gr_gid=RUNTIME_GID)}
-    monkeypatch.setattr("pwd.getpwnam", users.__getitem__)
-    monkeypatch.setattr("grp.getgrnam", groups.__getitem__)
-
-    def record_chown(path: str | Path, uid: int, gid: int, **_where: object) -> None:
-        if (uid, gid) == (RUNTIME_UID, RUNTIME_GID):
-            fake.given_to_runtime_user.append(str(path))
-        if (uid, gid) == (os.geteuid(), os.getegid()):
-            fake.taken_back_for_root.append(str(path))
-
-    monkeypatch.setattr(os, "chown", record_chown)
-
-
-def _record_seals(monkeypatch: pytest.MonkeyPatch, sealed: set[int]) -> None:
-    """Each entry given back to root, by inode: the test user already owns every file, so only the
-    record shows whether the boot script and its folders were sealed at all."""
-    real_fchown = os.fchown
-
-    def record_fchown(open_fd: int, uid: int, gid: int) -> None:
-        if (uid, gid) == (os.geteuid(), os.getegid()):
-            sealed.add(os.fstat(open_fd).st_ino)
-        real_fchown(open_fd, uid, gid)
-
-    monkeypatch.setattr(os, "fchown", record_fchown)
 
 
 def worker_manifest(version: str, links: list[str], service: bool = True,
