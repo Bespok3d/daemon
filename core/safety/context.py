@@ -7,10 +7,10 @@ to the safety net. The net uses it to report in plain words and, when it cannot 
 specific plugin, to name the one the operation was about as the likely culprit.
 """
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 
 
-class OperationKind(str, Enum):
+class OperationKind(StrEnum):
     INSTALL = "install"
     RECONFIGURE = "reconfigure"
     RECOVER = "recover"

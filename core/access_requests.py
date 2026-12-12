@@ -11,7 +11,7 @@ unauthenticated, so an unanswered printer must not accumulate requests without b
 """
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from .data_root import DATA_ROOT
@@ -45,7 +45,7 @@ def add_pending(entry: dict[str, Any], cap: int = PENDING_CAP) -> bool:
     items = [item for item in load_pending() if item.get("identity") != entry.get("identity")]
     if len(items) >= cap:
         return False
-    items.append({**entry, "requested_at": datetime.now(timezone.utc).isoformat()})
+    items.append({**entry, "requested_at": datetime.now(UTC).isoformat()})
     _save_pending(items)
     return True
 
