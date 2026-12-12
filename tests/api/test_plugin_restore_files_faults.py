@@ -9,29 +9,18 @@ from typing import NoReturn
 
 import pytest
 
-from core import jinni_client, packages
+from core import jinni_client
 from core.packages import restore
-from core.results import item, phase
+from tests.api.fake_ownership_phase import ownership_not_fixed
 from tests.api.fake_spoolman_files import (
-    CHANGED_SETTINGS,
-    SETTINGS,
-    SIGNED_SETTINGS,
+    SIGNED_SETTINGS_ZIP,
     installed,
     restore_from,
-    zip_of,
+    settings_left_changed,
 )
+from tests.core.packages.fake_changed_plugin import SETTINGS, SIGNED_SETTINGS
 
-pytestmark = pytest.mark.usefixtures("daemon_acl")
-
-
-def _ownership_fixed(plugin_dir: Path, _manifest: dict, _vars: dict[str, str]) -> dict:
-    chown = item(f"chown -R lava {plugin_dir.name}", ok=True)
-    return phase("ownership", "Permissions", [chown])
-
-
-def _ownership_not_fixed(plugin_dir: Path, _manifest: dict, _vars: dict[str, str]) -> dict:
-    chown = item(f"chown -R lava {plugin_dir.name}", ok=False)
-    return phase("ownership", "Permissions", [chown])
+pytestmark = pytest.mark.usefixtures("daemon_acl", "restores_served_from_the_test_plugin_root")
 
 
 def _jinni_not_answering() -> dict[str, str]:
@@ -42,24 +31,17 @@ def _spool_that_fails_to_read(_spooled_upload: object, *_read_size: int) -> NoRe
     raise OSError(errno.EIO, "Input/output error")
 
 
-@pytest.fixture(autouse=True)
-def _served_from_the_test_plugin_root(
-    plugin_root: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(packages, "PLUGIN_ROOT", plugin_root)
-    monkeypatch.setattr(restore, "fix_ownership", _ownership_fixed)
-
-
 async def test_a_printer_fault_after_the_write_is_unprocessable_not_a_bad_request(
     plugin_root: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(restore, "fix_ownership", _ownership_not_fixed)
-    installed(plugin_root)
+    monkeypatch.setattr(restore, "fix_ownership", ownership_not_fixed)
+    plugin_dir = installed(plugin_root)
 
-    response = await restore_from("spoolman", zip_of({SETTINGS: SIGNED_SETTINGS}))
+    response = await restore_from("spoolman", SIGNED_SETTINGS_ZIP)
 
     assert response.status_code == 422
     assert response.json()["detail"].startswith("RuntimeError: ")
+    assert (plugin_dir / SETTINGS).read_bytes() == SIGNED_SETTINGS
 
 
 async def test_a_jinni_that_does_not_answer_is_unprocessable_with_nothing_written(
@@ -68,11 +50,11 @@ async def test_a_jinni_that_does_not_answer_is_unprocessable_with_nothing_writte
     monkeypatch.setattr(jinni_client, "paths", _jinni_not_answering)
     plugin_dir = installed(plugin_root)
 
-    response = await restore_from("spoolman", zip_of({SETTINGS: SIGNED_SETTINGS}))
+    response = await restore_from("spoolman", SIGNED_SETTINGS_ZIP)
 
     assert response.status_code == 422
     assert response.json()["detail"].startswith("ConnectionRefusedError: ")
-    assert (plugin_dir / SETTINGS).read_bytes() == CHANGED_SETTINGS
+    assert settings_left_changed(plugin_dir)
 
 
 async def test_an_upload_the_printer_cannot_read_back_is_unprocessable(
@@ -83,8 +65,8 @@ async def test_an_upload_the_printer_cannot_read_back_is_unprocessable(
     monkeypatch.setattr(tempfile.SpooledTemporaryFile, "read", _spool_that_fails_to_read)
     plugin_dir = installed(plugin_root)
 
-    response = await restore_from("spoolman", zip_of({SETTINGS: SIGNED_SETTINGS}))
+    response = await restore_from("spoolman", SIGNED_SETTINGS_ZIP)
 
     assert response.status_code == 422
     assert response.json()["detail"].startswith("OSError: ")
-    assert (plugin_dir / SETTINGS).read_bytes() == CHANGED_SETTINGS
+    assert settings_left_changed(plugin_dir)

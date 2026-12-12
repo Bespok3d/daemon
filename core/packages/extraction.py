@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Writing a package's members onto the printer, and taking a first install that failed back off.
+"""Writing a package's members into its staged copy.
 
 A .b3 is untrusted input from the internet. Its size checks all read what the archive DECLARES, so
 a member whose compressed stream disagrees with its declaration only fails once it is being
@@ -9,30 +9,9 @@ written into its staged copy (`staging.py`), so a write that stops part way drop
 """
 
 import os
-import shutil
 import stat
 import zipfile
 from pathlib import Path
-
-
-def discard_if_first_install(plugin_dir: Path, replacing_an_install: bool) -> None:
-    """Take a failed FIRST install back off the printer, once it has been switched off.
-
-    A first install that failed was never an install. Left on disk it is reported as a plugin at
-    its version with a deactivated marker, which reads as a plugin the printer has and could switch
-    back on. There is nothing to switch back on: it never applied, and reactivating it only fails
-    the same way again.
-
-    Its kept originals go with it. Switching the plugin off wrote them back over every file it
-    patched first, so by the time this runs those files are already what they were before the
-    plugin arrived and no copy of them is owed to the printer.
-
-    A version that replaced one already on the printer keeps its whole directory: that copy of the
-    older version is the only way back to stock, and the user still has a working plugin to switch
-    back on."""
-    if replacing_an_install:
-        return
-    shutil.rmtree(plugin_dir, ignore_errors=True)
 
 
 def write_members(package_zip: zipfile.ZipFile, plugin_dir: Path, members: list[str]) -> None:

@@ -15,23 +15,21 @@ import pytest
 
 from core.packages import archive
 from core.packages.integrity import ESCAPING_MEMBER, IntegrityError
+from tests.core.packages.staged_update.staging_probes import refuse_staging, staged_copy
+from tests.package_fixtures import raw_package_bytes
 
 
 def _raw_b3(path: Path, manifest: dict, members_by_name: dict[str, str]) -> Path:
-    """A package built WITHOUT deriving files[]: the shape a crafted archive has, where the member
-    list and the signed manifest disagree."""
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as package:
-        package.writestr("manifest.json", json.dumps(manifest))
-        for name, body in members_by_name.items():
-            package.writestr(name, body)
-    path.write_bytes(buffer.getvalue())
+    path.write_bytes(raw_package_bytes(manifest, members_by_name))
     return path
 
 
-def test_unpack_refuses_a_declared_path_escaping_with_no_escaping_member(tmp_path: Path) -> None:
+def test_unpack_refuses_a_declared_path_escaping_with_no_escaping_member(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """apply_modes chmods every files[] path as root, so a manifest that declares a `..` path must
     be refused even when the archive ships no member at that path at all."""
+    refuse_staging(monkeypatch)
     package = _raw_b3(
         tmp_path / "p.b3",
         {
@@ -50,7 +48,6 @@ def test_unpack_refuses_a_declared_path_escaping_with_no_escaping_member(tmp_pat
 
     assert refusal.value.reason == ESCAPING_MEMBER
     assert refusal.value.paths == ["../evil.cfg"]
-    assert not (plugin_root / "alpha").exists()
 
 
 @pytest.mark.parametrize(
@@ -58,17 +55,17 @@ def test_unpack_refuses_a_declared_path_escaping_with_no_escaping_member(tmp_pat
     [b"garbage bytes, not a zip central directory", b""],
     ids=["truncated_or_garbage", "empty_file"],
 )
-def test_unpack_refuses_a_file_that_is_not_a_valid_archive(tmp_path: Path, body: bytes) -> None:
+def test_unpack_refuses_a_file_that_is_not_a_valid_archive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: bytes,
+) -> None:
     """A download cut short, or a placeholder that never became a real package, must be refused
-    before the plugin root is ever created, not partially unpacked."""
+    before anything is staged, not partially unpacked."""
+    refuse_staging(monkeypatch)
     package = tmp_path / "bad.b3"
     package.write_bytes(body)
-    plugin_root = tmp_path / "plugins"
 
     with pytest.raises(zipfile.BadZipFile):
-        archive.unpack_package(plugin_root, package)
-
-    assert not plugin_root.exists()
+        archive.unpack_package(tmp_path / "plugins", package)
 
 
 def test_symlink_member_lands_as_ordinary_file_content_never_a_live_link(tmp_path: Path) -> None:
@@ -130,3 +127,4 @@ def test_a_refused_first_install_leaves_nothing_behind(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="requirements.txt"):
         archive.unpack_package(plugin_root, _package_declaring_unbaked_deps(tmp_path / "p.b3"))
     assert not (plugin_root / "alpha").exists()
+    assert not staged_copy(plugin_root, "alpha").exists()

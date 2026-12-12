@@ -12,22 +12,14 @@ failure is contained so the rest of the batch still completes.
 from pathlib import Path
 
 from ..safety import OperationContext, OperationKind
-from .dependencies import installed_dependents
+from .dependencies import collect_removal_closure
 from .errors import DependentsError
 from .plugin_dir import contained_plugin_dir
 from .print_guard import guard_no_print_for_removal
 from .recovery import restart_services
+from .staged_update.cut_off_removal import refuse_removal_while_cut_off
+from .staged_update.staging import refuse_while_cut_off
 from .uninstaller import removal_restart_commands, remove_with_dependents
-
-
-def _collect_removal_closure(plugin_root: Path, plugin_id: str, closure: list[str]) -> None:
-    """Append a plugin and all its transitive installed dependents to `closure`, dependents first:
-    every plugin that removing this one would take with it."""
-    for dependent in installed_dependents(plugin_root, plugin_id):
-        if dependent not in closure:
-            _collect_removal_closure(plugin_root, dependent, closure)
-    if plugin_id not in closure:
-        closure.append(plugin_id)
 
 
 def _uninstall_one(plugin_root: Path, plugin_id: str, vars: dict[str, str], removed: list[str]) -> dict:  # noqa: E501
@@ -44,16 +36,19 @@ def _uninstall_one(plugin_root: Path, plugin_id: str, vars: dict[str, str], remo
 
 def run_uninstall_batch(plugin_root: Path, plugin_ids: list[str], vars: dict[str, str], cascade: bool = False) -> list[dict]:  # noqa: E501
     """Remove the given plugins: per-plugin results then a final (services) restart result."""
-    present = [plugin_id for plugin_id in plugin_ids
-               if contained_plugin_dir(plugin_root, plugin_id).exists()]
+    selected_dirs = [contained_plugin_dir(plugin_root, plugin_id) for plugin_id in plugin_ids]
+    for plugin_dir in selected_dirs:
+        refuse_while_cut_off(plugin_dir)
+    present = [plugin_dir.name for plugin_dir in selected_dirs if plugin_dir.exists()]
     if not present:
         return []
     closure: list[str] = []
     for plugin_id in present:
-        _collect_removal_closure(plugin_root, plugin_id, closure)
+        collect_removal_closure(plugin_root, plugin_id, closure)
     external = [plugin_id for plugin_id in closure if plugin_id not in present]
     if external and not cascade:
         raise DependentsError(present[0], external)
+    refuse_removal_while_cut_off(plugin_root, closure)
     guard_no_print_for_removal(plugin_root, closure)
     restart_commands = removal_restart_commands(plugin_root, closure, vars)
     removed: list[str] = []

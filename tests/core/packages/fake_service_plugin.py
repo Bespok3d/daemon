@@ -8,6 +8,7 @@ its ids come from a fake user database, and the hand-over to it is recorded rath
 root can give a file to another user).
 """
 
+import json
 import os
 import types
 from dataclasses import dataclass, field
@@ -26,6 +27,7 @@ RUNTIME_UID = 4242
 RUNTIME_GID = 4243
 SERVICE = "worker"
 BOOT_SCRIPT = f"etc/init.d/s65{SERVICE}"
+AUTOSTART_LINK = f"etc/init.d/autostart/s65{SERVICE}"
 DATA_FOLDER = "spool-worker-data"
 SCRIPT_BODY = "#!/bin/sh\nexec /usr/bin/worker\n"
 
@@ -57,6 +59,7 @@ class Printer:
     vars: dict[str, str]
     jinni: ServiceJinni
     given_to_runtime_user: list[str] = field(default_factory=list)
+    sealed_for_root: set[int] = field(default_factory=set)
 
     @property
     def plugin_dir(self) -> Path:
@@ -80,6 +83,7 @@ def printer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Printer:
     fake = Printer(plugin_root, {"BESPOK3D": str(tmp_path / "b3d"), "RUNTIME_USER": RUNTIME_USER},
                    jinni)
     _record_hand_overs(monkeypatch, fake.given_to_runtime_user)
+    _record_seals(monkeypatch, fake.sealed_for_root)
     return fake
 
 
@@ -94,6 +98,19 @@ def _record_hand_overs(monkeypatch: pytest.MonkeyPatch, given: list[str]) -> Non
             given.append(str(path))
 
     monkeypatch.setattr(os, "chown", record_chown)
+
+
+def _record_seals(monkeypatch: pytest.MonkeyPatch, sealed: set[int]) -> None:
+    """Each entry given back to root, by inode: the test user already owns every file, so only the
+    record shows whether the boot script and its folders were sealed at all."""
+    real_fchown = os.fchown
+
+    def record_fchown(open_fd: int, uid: int, gid: int) -> None:
+        if (uid, gid) == (os.geteuid(), os.getegid()):
+            sealed.add(os.fstat(open_fd).st_ino)
+        real_fchown(open_fd, uid, gid)
+
+    monkeypatch.setattr(os, "fchown", record_fchown)
 
 
 def worker_manifest(version: str, links: list[str], service: bool = True) -> dict:
@@ -121,3 +138,7 @@ def install_version(printer: Printer, tmp_path: Path, manifest: dict) -> list[di
     package_path = worker_package(tmp_path, manifest)
     _plugin_id, log = packages.install(package_path, printer.vars, {"WORKER_PORT": "7912"})
     return log
+
+
+def installed_version(printer: Printer) -> str:
+    return str(json.loads((printer.plugin_dir / "manifest.json").read_text())["version"])

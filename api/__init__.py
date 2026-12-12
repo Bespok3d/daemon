@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from core import jinni_client
+from core import jinni_client, packages
 from core.data_root import DATA_ROOT
 from core.packages import BlockedActionError
 from core.printer_identity import ensure_printer_uuid
@@ -24,6 +24,17 @@ _CERT_FILE = DATA_ROOT / "etc/daemon/server.crt"
 _on_printer = _CERT_FILE.exists()
 
 _log = logging.getLogger(__name__)
+
+
+def _put_right_cut_off_updates() -> None:
+    """An update a crash or a power cut stopped part way is put right before anything else runs.
+    A failure here must not keep the daemon from serving: the app still has to reach the printer."""
+    try:
+        packages.put_right_cut_off_updates(jinni_client.paths())
+    except BlockedActionError:
+        _log.info("cut-off updates: a print is running, they are put right at the next start")
+    except Exception:  # noqa: BLE001 - the daemon serves on, the slots stay for the next start
+        _log.exception("cut-off updates: could not put them right")
 
 
 def _start_watch() -> None:
@@ -46,9 +57,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # in-process. The spawn blocks on the handshake, so it runs off the event loop.
     process = await asyncio.to_thread(jinni_client.start_jinni) if _on_printer else None
     try:
-        # The watch reads the printer's own kernel log, so it starts only where the jinni child
-        # does.
+        # Both need the printer: the put-back runs plugins' commands through the jinni, and the
+        # watch reads the printer's own kernel log. So they run only where the jinni child does.
         if process is not None:
+            await asyncio.to_thread(_put_right_cut_off_updates)
             await asyncio.to_thread(_start_watch)
         yield
     finally:

@@ -77,7 +77,7 @@ than blocked on a dependency graph.
 ## What a refused update does not touch
 
 **A package is never unpacked over the installed version.** It is unpacked into a staging folder
-beside the plugin root (`core/packages/staging.py`), with the installed version's own state (the
+beside the plugin root (`core/packages/staged_update/staging.py`), with the installed version's own state (the
 settings the user typed, the data the plugin saved in its folder, the stock originals under
 `patches_orig/` and `symlink_orig/`) hard-linked across (`core/packages/carry.py`). Every check runs
 on that staged copy. What the installed version shipped and the new one no longer lists is not
@@ -89,19 +89,44 @@ through, and a required setting left empty. The installed version, its placed fi
 and its stock originals stay exactly as they were, and the settings are saved only after the swap.
 A first install has nothing installed to keep, so its refusal leaves nothing behind.
 
-**The swap is two renames on the same disk** (`swap_in()`): the installed folder moves aside, the
-staged one takes its name. If the second rename fails, the installed folder is put back. A swap cut
-short by a power loss is healed by the next install of that plugin.
+The settings, `wiring.json`, the stock originals and the link backups are copied across, not
+hard-linked: the daemon rewrites them in place while it installs, and the installed version must
+keep its own until the update has worked.
 
-A failure in the install phases after the swap (a failing start command, for example) switches the
-new version off as before; the old version is gone by then.
+The installed version's services keep running while the package is checked, so just before the
+swap the carry runs again: a file one of them made, or replaced with a new file under the same
+name, since the staged copy was filled is carried across too.
 
-Guarded by `tests/core/packages/test_update_refusal_keeps_installed_version.py`.
+**The swap is two renames on the same disk** (`swap_in()`): the installed folder moves into its
+replaced slot, the staged one takes its name. If the second rename fails, the installed folder is
+put back. If stopping the installed services or the swap fails, the whole installed version starts
+again at once: its kernel modules load, its start commands run and its services restart.
+
+**The installed version stays in its replaced slot until the update has fully worked.** Then
+`keep_new_version()` drops it. A failure in the install phases after the swap (a failing start
+command, for example), in a single install or in a batch, puts it back (`core/packages/staged_update/rollback.py`):
+the new version is switched off and moves into the rolled-back slot, the replaced version takes its
+name again and is re-applied the way a recovery re-applies a plugin, its services start again at
+once, and the rolled-back slot is dropped last. Each of these steps reports its error as a failed
+phase rather than raising (`core/packages/staged_update/update_outcome.py`), so one failing step
+never leaves the update half settled.
+
+**A slot still there when the daemon starts is an update a crash or a power loss cut off.** The
+startup puts each one back the same way (`core/packages/staged_update/cut_off_updates.py`) before it serves. While
+a print runs this waits for the next start. Until it is put right, an install, an uninstall (single
+or in a batch, and of a plugin that depends on it) and a settings change of that plugin are refused
+(`refuse_while_cut_off()`): the put-right would bring the replaced version back over what they did.
+
+Guarded by `tests/core/packages/test_update_refusal_keeps_installed_version.py`,
+and, under `tests/core/packages/staged_update/`, `test_failed_update_puts_old_version_back.py`,
+`test_batch_update_puts_old_version_back.py`, `test_failed_swap_starts_installed_version_again.py`,
+`test_update_settle_errors_put_old_version_back.py`, `test_cut_off_update_put_right_at_start.py` and
+`test_cut_off_update_refuses_changes.py`.
 
 ## What an update takes off the printer
 
 The new version's install places everything it lists. Before the swap,
-`core/packages/staged_install.py` works out what the installed version placed and the new one does
+`core/packages/staged_update/staged_install.py` works out what the installed version placed and the new one does
 not, and takes it off:
 
 - a service the new version dropped is stopped while its files are still there;

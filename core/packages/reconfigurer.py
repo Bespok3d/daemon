@@ -17,6 +17,7 @@ from .ownership import fix_ownership
 from .plugin_dir import contained_plugin_dir
 from .print_guard import guard_no_print_during_restart
 from .recovery import op_context, restart_phases
+from .staged_update.staging import refuse_while_cut_off
 from .start_commands import run_plugin_start_commands
 from .templates import render_templates
 from .user_vars import (
@@ -39,6 +40,7 @@ def run_reconfigure(
     rendered config files change. Relies on installs being idempotent.
     """
     plugin_dir = contained_plugin_dir(plugin_root, plugin_id)
+    refuse_while_cut_off(plugin_dir)
     if not (plugin_dir / "manifest.json").exists():
         raise ValueError(f"plugin {plugin_id!r} is not installed")
     manifest = manifest_at(plugin_dir)
@@ -47,14 +49,14 @@ def run_reconfigure(
     settings = with_declared_defaults(manifest, user_vars)
     full_vars = with_plugin_venv({**vars, **settings}, plugin_id)
     refuse_missing_settings(manifest, full_vars)
-    inst = normalize_install(manifest.get("install", {}), jinni_client.variant_facts())
+    install_spec = normalize_install(manifest.get("install", {}), jinni_client.variant_facts())
     persist_user_vars(plugin_dir, settings)
-    start_phase, deferred = run_plugin_start_commands(inst.get("start", []), full_vars)
-    ctx = op_context(OperationKind.RECONFIGURE, manifest)
+    start_phase, deferred = run_plugin_start_commands(install_spec.get("start", []), full_vars)
+    operation_context = op_context(OperationKind.RECONFIGURE, manifest)
     phases = [
-        render_templates(inst.get("templates", []), plugin_dir, full_vars),
+        render_templates(install_spec.get("templates", []), plugin_dir, full_vars),
         fix_ownership(plugin_dir, manifest, full_vars),
         start_phase,
     ]
-    phases.extend(restart_phases(plugin_root, deferred, full_vars, ctx))
+    phases.extend(restart_phases(plugin_root, deferred, full_vars, operation_context))
     return plugin_id, phases

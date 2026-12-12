@@ -5,7 +5,10 @@ dependents, dependents-first) and run the core-service restart hooks the removal
 deleted [section] or web location actually leaves the running service."""
 
 import json
+import logging
 from pathlib import Path
+
+import pytest
 
 from core.packages import uninstaller
 
@@ -48,3 +51,23 @@ def test_removing_a_plugin_that_is_already_gone_reports_nothing_removed(tmp_path
     removed = uninstaller.run_uninstall(tmp_path, "ghost", {})
 
     assert removed == []
+
+
+def test_teardown_logs_a_plugin_it_could_not_remove_and_removes_the_rest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    _install_manifest(tmp_path, "stuck-plugin", [])
+    _install_manifest(tmp_path, "fine-plugin", [])
+    removed: list[str] = []
+
+    def _remove_or_fail(plugin_dir: Path, _vars: dict[str, str]) -> None:
+        if plugin_dir.name == "stuck-plugin":
+            raise OSError("device busy")
+        removed.append(plugin_dir.name)
+
+    monkeypatch.setattr(uninstaller, "_remove_one", _remove_or_fail)
+    with caplog.at_level(logging.ERROR, logger=uninstaller.__name__):
+        uninstaller.remove_all_plugins(tmp_path, {})
+    assert removed == ["fine-plugin"]
+    assert "could not remove plugin stuck-plugin" in caplog.text
+    assert "device busy" in caplog.text

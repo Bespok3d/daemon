@@ -12,6 +12,7 @@ The fixture printer is fake throughout: made-up plugin ids and made-up device pa
 from pathlib import Path
 
 from core.packages import batch_one
+from tests.core.packages.staged_update.staging_probes import staged_copy
 from tests.package_fixtures import package_bytes
 
 NEEDS_A_SETTING = {"requires": {"variables": [{"name": "SPOOLMAN_SERVER", "required": True}]}}
@@ -68,3 +69,4 @@ def test_a_first_install_refused_after_it_is_unpacked_still_leaves_nothing_behin
 
     assert result["ok"] is False
     assert not (plugin_root / "spoolman").exists()
+    assert not staged_copy(plugin_root, "spoolman").exists()

@@ -61,6 +61,20 @@ the printer recorded for it, not only the ones its manifest still lists.
 A plugin's data folders now belong to the user the plugin runs as, so its service can write its
 own data. Folders an older install left behind are fixed too.
 
+A plugin update that fails after the new version is in place now puts the old version back, working,
+with its settings, its links and its services, which start again at once. Before, the old version
+was gone and the new one was switched off. This holds for an update in a batch too.
+
+If an update fails while it stops the old version or swaps the new one in, the old version now
+starts again at once, not at the next boot.
+
+An update cut off by a crash or a power loss is now put right when the printer's Bespok3d service
+starts, not at that plugin's next install. If a print is running then, it is put right at the next
+start. Until then that plugin cannot be installed, removed or have its settings changed.
+Nor can a plugin it needs be removed, even when the cut-off plugin is only in its update folders.
+
+Removing a plugin together with what needs it no longer crashes when two plugins need each other.
+
 A plugin's startup scripts now belong to root, and the plugin itself can no longer change them, so
 it cannot change what the printer runs at boot. This holds after every install, update, settings
 change, file restore and recovery after a firmware update.

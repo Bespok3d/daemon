@@ -3,19 +3,17 @@
 """An installed plugin with one listed file changed on the printer, and the two plugin-file routes
 called the way the app calls them, shared by the hashes and the restore route tests."""
 import hashlib
-import io
 import json
-import zipfile
 from pathlib import Path
 
 import httpx
 
 from api import app
+from tests.core.packages.fake_changed_plugin import CHANGED_SETTINGS, SETTINGS, SIGNED_SETTINGS
 from tests.fake_owner import ISSUED_TOKEN
+from tests.package_fixtures import zip_bytes
 
-SETTINGS = "files/settings.cfg"
-SIGNED_SETTINGS = b"port = 7912\n"
-CHANGED_SETTINGS = b"port = 1\n"
+SIGNED_SETTINGS_ZIP = zip_bytes({SETTINGS: SIGNED_SETTINGS})
 
 
 def installed(plugin_root: Path) -> Path:
@@ -28,12 +26,9 @@ def installed(plugin_root: Path) -> Path:
     return plugin_dir
 
 
-def zip_of(members: dict[str, bytes]) -> bytes:
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as restore_zip:
-        for name, content in members.items():
-            restore_zip.writestr(name, content)
-    return buffer.getvalue()
+def settings_left_changed(plugin_dir: Path) -> bool:
+    """Nothing was written: the settings file still holds the change made on the printer."""
+    return (plugin_dir / SETTINGS).read_bytes() == CHANGED_SETTINGS
 
 
 def _client() -> httpx.AsyncClient:

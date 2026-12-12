@@ -9,6 +9,7 @@ on the U1: a single op bounces the display compositor once, so installing N disp
 time rolls the VOP2-wedge dice N times, while one batch bounces it once.
 """
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from ..results import SERVICES_PLUGIN_ID
@@ -20,7 +21,8 @@ from .batch_rows import failed_result, install_error, settle_after_safety_net
 from .dependencies import provided_services
 from .installer import PhaseListener
 from .left_out import services_already_on_the_printer, skipped_result, why_not_applied
-from .recovery import restart_services
+from .recovery import restart_services, with_net_report
+from .staged_update.batch_updates import settled_updates
 
 
 def _apply_or_report(
@@ -89,18 +91,43 @@ def _apply_each(
     return results, deferred_restarts
 
 
+@dataclass(frozen=True)
+class _BatchRestart:
+    """What every restart of one batch runs with."""
+
+    plugin_root: Path
+    plan: BatchPlan
+    progress: BatchProgress
+    context: OperationContext
+
+
 def run_batch(
     plugin_root: Path, plan: BatchPlan, progress: BatchProgress, kind: OperationKind,
 ) -> list[dict]:
     """Apply every package with its restart deferred, then run the deduped restarts once through the
-    safety net (reported under the given operation kind) and await Klipper + Moonraker healthy."""
+    safety net (reported under the given operation kind) and await Klipper + Moonraker healthy. An
+    update the net then switched off gets its installed version back, restarted the same way."""
     results, deferred_restarts = _apply_each(plugin_root, plan, progress, kind)
-    unique_restarts = list(dict.fromkeys(deferred_restarts))
+    lone_plugin_id = plan.specs[0][1]["name"] if len(plan.specs) == 1 else None
+    batch_restart = _BatchRestart(plugin_root, plan, progress,
+                                  OperationContext(kind, plugin_id=lone_plugin_id))
+    restarted = _restarted(batch_restart, results, deferred_restarts)
+    settled, put_back_restarts = settled_updates(plugin_root, restarted, plan.base_vars, progress)
+    return _restarted(batch_restart, settled, put_back_restarts)
+
+
+def _restarted(
+    batch_restart: _BatchRestart, results: list[dict], restarts: list[str],
+) -> list[dict]:
+    """The rows as the restart leaves them, with one services row however many restarts ran."""
+    unique_restarts = list(dict.fromkeys(restarts))
     if not unique_restarts:
         return results
-    progress.plugin(SERVICES_PLUGIN_ID, len(plan.specs), len(plan.specs))
-    lone_plugin_id = plan.specs[0][1]["name"] if len(plan.specs) == 1 else None
-    ctx = OperationContext(kind, plugin_id=lone_plugin_id)
-    services_row = restart_services(plugin_root, unique_restarts, plan.base_vars, ctx)
-
-    return [*settle_after_safety_net(results, services_row, progress), services_row]
+    total = len(batch_restart.plan.specs)
+    batch_restart.progress.plugin(SERVICES_PLUGIN_ID, total, total)
+    services_row = restart_services(batch_restart.plugin_root, unique_restarts,
+                                    batch_restart.plan.base_vars, batch_restart.context)
+    plugin_rows = [row for row in results if row["plugin_id"] != SERVICES_PLUGIN_ID]
+    earlier = [row for row in results if row["plugin_id"] == SERVICES_PLUGIN_ID]
+    merged = with_net_report(earlier[0], services_row) if earlier else services_row
+    return [*settle_after_safety_net(plugin_rows, services_row, batch_restart.progress), merged]

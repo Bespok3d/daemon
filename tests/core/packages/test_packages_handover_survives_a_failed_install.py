@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from core.packages.extraction import discard_if_first_install
+from core.packages.staged_update.update_outcome import discard_failed_first_install
 from tests.core.packages.fake_panel_printer import (
     BASE_LAYER,
     COLS_FRAGMENT,
@@ -54,7 +54,7 @@ def _a_migration_that_fails_after_adopting(printer_root: Path) -> tuple[Path, Pa
                                        fragment_text=A_FRAGMENT_NO_PANEL_FITS,
                                        target=str(live_panel))
     phases = run_install(printer_root, base_layer)
-    discard_if_first_install(base_layer, replacing_an_install=False)
+    discard_failed_first_install(base_layer)
     assert not all(finished["ok"] for finished in phases), "the install was meant to fail"
     return live_panel, patcher, base_layer
 

@@ -10,6 +10,7 @@ service running as that user could change the script root runs at boot; and the 
 
 import io
 import os
+import stat
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -77,6 +78,7 @@ def _assert_root_only(printer: Printer) -> None:
     for on_the_way in _boot_script_chain(printer):
         status = on_the_way.lstat()
         assert (status.st_uid, status.st_mode & RUNTIME_WRITABLE) == (os.geteuid(), 0), on_the_way
+        assert status.st_ino in printer.sealed_for_root, on_the_way
 
 
 def _assert_handed_over_without_the_boot_script(printer: Printer) -> None:
@@ -105,6 +107,7 @@ def test_every_rewrite_keeps_the_startup_script_root_only(
 ) -> None:
     install_version(printer, tmp_path, worker_manifest("0.1.0", ["a.cfg"]))
     printer.given_to_runtime_user.clear()
+    printer.sealed_for_root.clear()
 
     rewrite(printer, tmp_path)
 
@@ -125,3 +128,16 @@ def test_a_data_name_that_leaves_the_data_folder_is_never_given_away(
 
     assert not ownership["ok"]
     assert not [given for given in printer.given_to_runtime_user if given.endswith("etc")]
+
+
+def test_fix_ownership_chmods_without_a_runtime_user(tmp_path: Path) -> None:
+    plugin_dir = tmp_path / "alpha"
+    plugin_dir.mkdir()
+    (plugin_dir / "run.sh").write_text("echo hi")
+    (plugin_dir / "run.sh").chmod(0o600)
+    phase = fix_ownership(plugin_dir, {}, {})
+    assert phase["id"] == "ownership"
+    chmod_item = phase["items"][0]
+    assert (chmod_item["label"], chmod_item["ok"]) == ("chmod -R 755 alpha", True)
+    assert all(item["ok"] for item in phase["items"])
+    assert stat.S_IMODE((plugin_dir / "run.sh").stat().st_mode) == 0o755

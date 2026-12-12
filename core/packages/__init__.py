@@ -62,6 +62,9 @@ from .recovery import (  # noqa: F401  re-export for api.routes
 )
 from .restore import restore_files  # noqa: F401  re-export for api.routes
 from .setup_repair import Selfcheck, run_setup_repair
+from .staged_update.cut_off_updates import (
+    put_right_cut_off_updates as run_put_right_cut_off_updates,
+)
 from .uninstaller import run_uninstall
 from .updater import run_update_batch
 from .user_vars import (
@@ -119,6 +122,10 @@ def recover_before_reboot(vars: dict[str, str], publish: ProgressSink | None = N
 def check_after_reboot(vars: dict[str, str]) -> list[dict]:
     """The safety net check a `recover_before_reboot` left to the reboot, run once it is back."""
     return run_check_after_reboot(DATA_ROOT, PLUGIN_ROOT, vars)
+
+
+def put_right_cut_off_updates(vars: dict[str, str]) -> list[dict]:
+    return run_put_right_cut_off_updates(PLUGIN_ROOT, vars)
 
 
 def repair_setup(vars: dict[str, str], selfcheck: Selfcheck) -> list[dict]:

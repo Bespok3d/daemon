@@ -12,6 +12,7 @@ effect; uninstall runs the same hooks so the REMOVAL takes effect (Klipper keeps
 The orchestrator (`core/packages/__init__.py`) owns the plugin root and passes it in.
 """
 
+import logging
 import shutil
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from .. import jinni_client
 from ..intent import normalize_install
 from ..safety import OperationContext, OperationKind
 from .deactivation import run_stop_commands
-from .dependencies import installed_dependents
+from .dependencies import collect_removal_closure, installed_dependents
 from .errors import DependentsError
 from .lost_manifest_restore import restore_originals_without_manifest
 from .manifest import readable_manifest
@@ -31,7 +32,11 @@ from .print_guard import guard_no_print_for_removal
 from .python_deps import remove_plugin_site_links
 from .recovery import restart_services
 from .settle_originals import settle_kept_originals_before_removal
+from .staged_update.cut_off_removal import refuse_removal_while_cut_off
+from .staged_update.staging import refuse_while_cut_off
 from .user_vars import expand, load_user_vars
+
+_log = logging.getLogger(__name__)
 
 
 def _uninstall_from_manifest(plugin_dir: Path, manifest: dict, vars: dict[str, str]) -> None:
@@ -63,13 +68,13 @@ def _remove_one(plugin_dir: Path, vars: dict[str, str]) -> None:
 def remove_with_dependents(plugin_root: Path, plugin_id: str, vars: dict[str, str], removed: list[str]) -> None:  # noqa: E501
     """Remove a plugin and its installed dependents, dependents first, appending each removed id to
     `removed` (which dedupes across calls). Public so the batch path reuses one removal walk."""
-    plugin_dir = contained_plugin_dir(plugin_root, plugin_id)
-    for dependent in installed_dependents(plugin_root, plugin_id):
-        if dependent not in removed:
-            remove_with_dependents(plugin_root, dependent, vars, removed)
-    if plugin_dir.exists() and plugin_id not in removed:
-        _remove_one(plugin_dir, vars)
-        removed.append(plugin_id)
+    closure: list[str] = []
+    collect_removal_closure(plugin_root, plugin_id, closure)
+    for closure_plugin in closure:
+        plugin_dir = contained_plugin_dir(plugin_root, closure_plugin)
+        if plugin_dir.exists() and closure_plugin not in removed:
+            _remove_one(plugin_dir, vars)
+            removed.append(closure_plugin)
 
 
 def _manifest_restart_commands(manifest: dict, vars: dict[str, str]) -> list[str]:
@@ -107,7 +112,7 @@ def remove_all_plugins(plugin_root: Path, vars: dict[str, str]) -> list[str]:
         try:
             _remove_one(plugin_root / plugin_id, vars)
         except Exception:  # noqa: BLE001  teardown is best-effort: keep removing the rest
-            pass
+            _log.exception("teardown could not remove plugin %s", plugin_id)
     return restart_commands
 
 
@@ -121,13 +126,17 @@ def run_uninstall(plugin_root: Path, plugin_id: str, vars: dict[str, str], casca
     or a second click, must never leave the caller stuck on an error it cannot act on.
     """
     plugin_dir = contained_plugin_dir(plugin_root, plugin_id)
+    refuse_while_cut_off(plugin_dir)
     if not plugin_dir.exists():
         return []
     dependents = installed_dependents(plugin_root, plugin_id)
     if dependents and not cascade:
         raise DependentsError(plugin_id, dependents)
-    guard_no_print_for_removal(plugin_root, [plugin_id, *dependents])
-    restart_commands = removal_restart_commands(plugin_root, [*dependents, plugin_id], vars)
+    closure: list[str] = []
+    collect_removal_closure(plugin_root, plugin_id, closure)
+    refuse_removal_while_cut_off(plugin_root, closure)
+    guard_no_print_for_removal(plugin_root, closure)
+    restart_commands = removal_restart_commands(plugin_root, closure, vars)
     removed: list[str] = []
     remove_with_dependents(plugin_root, plugin_id, vars, removed)
     if restart_commands:

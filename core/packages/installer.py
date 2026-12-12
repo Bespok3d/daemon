@@ -19,10 +19,7 @@ from ..intent import normalize_install
 from ..results import item, phase
 from ..safety import OperationKind
 from .archive import StagedPackage, unpack_package
-from .deactivation import finalize_install_outcome
-from .extraction import discard_if_first_install
-from .file_drift import refuse_changed_package
-from .install_refusals import refuse_unmet_dependencies, refuse_unsafe_placements
+from .install_refusals import refuse_staged
 from .kmodules import generate_module_loaders, load_modules
 from .ownership import fix_ownership
 from .pair_guard import guard_compatible_pair
@@ -32,16 +29,12 @@ from .placement import apply_modes, create_dirs, create_symlinks
 from .python_deps import provision_deps_phases
 from .recovery import op_context, restart_phases
 from .services import generate_service_scripts
-from .staged_install import put_in_place
-from .staging import dropped_on_refusal
+from .staged_update.staged_install import put_in_place
+from .staged_update.staging import dropped_on_refusal
+from .staged_update.update_outcome import finalized, kept_or_undone, restarted_put_back
 from .start_commands import run_plugin_start_commands
 from .templates import render_templates
-from .user_vars import (
-    persist_user_vars,
-    refuse_missing_settings,
-    with_declared_defaults,
-    with_plugin_venv,
-)
+from .user_vars import persist_user_vars, with_declared_defaults, with_plugin_venv
 
 PhaseListener = Callable[[dict], None]
 
@@ -123,26 +116,32 @@ def run_install(
     with dropped_on_refusal(staged.staged_dir):
         settings = with_declared_defaults(manifest, user_vars or {})
         full_vars = with_plugin_venv({**vars, **settings}, plugin_id)
-        _refuse_staged(plugin_root, staged, full_vars)
+        refuse_staged(plugin_root, staged, full_vars)
         retired = put_in_place(staged, vars, full_vars)
-    persist_user_vars(staged.plugin_dir, settings)
 
     notify = on_phase or _noop_phase
     extract_items = [item(f"Extracted {staged.file_count} files", ok=True)]
-    log: list[dict] = [_emit(phase("extract", "Unpack", extract_items), notify)]
-    log.append(_emit(retired, notify))
-    log.extend(_install_apply_phases(plugin_root, staged.plugin_dir, manifest, full_vars, notify))
-    finalize_install_outcome(staged.plugin_dir, full_vars, log)
-    if not all(logged_phase["ok"] for logged_phase in log):
-        discard_if_first_install(staged.plugin_dir, staged.replacing_an_install)
-    return plugin_id, log
+    log: list[dict] = [_emit(phase("extract", "Unpack", extract_items), notify),
+                       _emit(retired, notify)]
+    log.extend(_applied_after_swap(plugin_root, staged, settings, full_vars, notify))
+    log = finalized(staged.plugin_dir, full_vars, log)
+    applied = all(logged_phase["ok"] for logged_phase in log)
+    put_back, deferred = kept_or_undone(staged.plugin_dir, staged.replacing_an_install, applied,
+                                        vars)
+    restarted = restarted_put_back(plugin_root, staged.plugin_dir, deferred, vars)
+    return plugin_id, [*log, *(_emit(undone, notify) for undone in [*put_back, *restarted])]
 
 
-def _refuse_staged(plugin_root: Path, staged: StagedPackage, full_vars: dict[str, str]) -> None:
-    """Every reason to decline the package, checked while it is only staged: a refusal then leaves
-    the installed version, its settings and its links exactly as they were."""
-    plugin_id: str = staged.manifest["name"]
-    refuse_unmet_dependencies(plugin_root, plugin_id, staged.manifest)
-    refuse_unsafe_placements(plugin_root, plugin_id, staged.manifest)
-    refuse_missing_settings(staged.manifest, full_vars)
-    refuse_changed_package(staged.staged_dir, staged.manifest)
+def _applied_after_swap(plugin_root: Path, staged: StagedPackage, settings: dict[str, str],
+                        full_vars: dict[str, str], notify: PhaseListener) -> list[dict]:
+    """The install's phases, where an error is one more failed phase: past the swap a raise would
+    leave the new version half applied, while a failed phase is switched off and undone."""
+    try:
+        persist_user_vars(staged.plugin_dir, settings)
+        return _install_apply_phases(plugin_root, staged.plugin_dir, staged.manifest, full_vars,
+                                     notify)
+    except Exception as failed:  # noqa: BLE001 - every error past the swap is undone, not raised
+        output = f"{type(failed).__name__}: {failed}"
+        return [_emit(phase("apply", "Apply", [item("Apply the new version", ok=False,
+                                                    output=output)]), notify)]
+

@@ -2,12 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A made-up installed plugin whose listed files were changed on the printer, shared by the restore
 tests so the refusals and the failures put back the same files."""
-import hashlib
-import io
-import zipfile
 from pathlib import Path
 
 from core.packages import restore
+from tests.package_fixtures import file_entry, zip_bytes
 
 BINARY = "files/daemon.bin"
 SETTINGS = "files/settings.cfg"
@@ -19,17 +17,13 @@ CHANGED_SETTINGS = b"port = 1\n"
 USER_RENDERED = b"port = 7912 as the user set it\n"
 
 
-def _entry(path: str, content: bytes) -> dict:
-    return {"path": path, "sha256": hashlib.sha256(content).hexdigest(), "mode": "644"}
-
-
 INSTALLED_MANIFEST = {
     "name": "spoolman", "version": "1.0",
     "install": {"templates": [{"from": "files/rendered.cfg.tmpl", "to": RENDERED}]},
     "files": [
-        _entry(BINARY, SIGNED_BINARY),
-        _entry(SETTINGS, SIGNED_SETTINGS),
-        _entry(RENDERED, b"the placeholder the template renders over"),
+        file_entry(BINARY, SIGNED_BINARY),
+        file_entry(SETTINGS, SIGNED_SETTINGS),
+        file_entry(RENDERED, b"the placeholder the template renders over"),
     ],
 }
 
@@ -45,12 +39,8 @@ def installed(plugin_root: Path) -> Path:
 
 
 def zip_of(tmp_path: Path, members: dict[str, bytes]) -> Path:
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as restore_zip:
-        for name, content in members.items():
-            restore_zip.writestr(name, content)
     archive_path = tmp_path / "restore.zip"
-    archive_path.write_bytes(buffer.getvalue())
+    archive_path.write_bytes(zip_bytes(members))
     return archive_path
 
 

@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from core import packages
-from core.packages import staged_install
+from core.packages.staged_update import staged_install
 from tests.core.packages.fake_service_plugin import (
     PLUGIN_ID,
     Printer,

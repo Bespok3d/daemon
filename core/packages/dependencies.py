@@ -48,6 +48,23 @@ def installed_dependents(plugin_root: Path, plugin_id: str) -> list[str]:
     return dependents_of(installed_manifests(plugin_root), plugin_id)
 
 
+def collect_removal_closure(plugin_root: Path, plugin_id: str, closure: list[str]) -> None:
+    """Append a plugin and all its transitive installed dependents to `closure`, dependents first:
+    every plugin that removing this one would take with it."""
+    _walk_dependents(plugin_root, plugin_id, closure, set())
+
+
+def _walk_dependents(plugin_root: Path, plugin_id: str, closure: list[str], seen: set[str]) -> None:
+    """`seen` marks a plugin before its dependents are walked, so plugins that need each other's
+    services end the walk instead of recursing forever."""
+    seen.add(plugin_id)
+    for dependent in installed_dependents(plugin_root, plugin_id):
+        if dependent not in seen:
+            _walk_dependents(plugin_root, dependent, closure, seen)
+    if plugin_id not in closure:
+        closure.append(plugin_id)
+
+
 def services_the_printer_can_serve(plugin_root: Path, being_applied: frozenset[str]) -> set[str]:
     """Every service a requirement can be met by right now: what an installed, non-deactivated
     plugin provides, plus what this daemon build serves itself. The plugins named in

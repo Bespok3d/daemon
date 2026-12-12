@@ -13,6 +13,7 @@ place.
 """
 
 import json
+import os
 import shutil
 import zipfile
 from dataclasses import dataclass
@@ -37,13 +38,13 @@ from .pair_guard import guard_daemon_reaches_the_package_floor
 from .partial_package import refuse_unbacked_left_out_files
 from .plugin_dir import contained_plugin_dir
 from .print_guard import guard_no_print_during_restart
-from .staging import dropped_on_refusal, fresh_staged_dir
+from .staged_update.staging import dropped_on_refusal, fresh_staged_dir
 from .unpacked_size import refuse_package_that_does_not_fit
 
 
 def read_manifest(package_path: Path) -> dict:
-    with zipfile.ZipFile(package_path) as zf:
-        return cast(dict, json.loads(zf.read("manifest.json")))
+    with zipfile.ZipFile(package_path) as package_zip:
+        return cast(dict, json.loads(package_zip.read("manifest.json")))
 
 
 def _refuse_uncontained_package(
@@ -77,42 +78,61 @@ class StagedPackage:
     staged_dir: Path
     file_count: int
     replacing_an_install: bool
+    shipped: frozenset[str]
 
 
 def unpack_package(plugin_root: Path, package_path: Path) -> StagedPackage:
-    with zipfile.ZipFile(package_path) as zf:
-        if "manifest.json" not in zf.namelist():
+    with zipfile.ZipFile(package_path) as package_zip:
+        if "manifest.json" not in package_zip.namelist():
             raise ValueError("missing manifest.json")
-        manifest = json.loads(zf.read("manifest.json"))
+        manifest = json.loads(package_zip.read("manifest.json"))
         guard_daemon_reaches_the_package_floor(manifest)
         guard_no_print_during_restart(manifest)
         # Checked before anything is measured against the plugin dir: the package names that
         # directory, so a name carrying a path would relocate the extraction and every member would
         # then land "inside" the relocated root.
         plugin_dir = contained_plugin_dir(plugin_root, manifest.get("name"))
-        members = [name for name in zf.namelist() if not is_doc_member(name)]
-        _refuse_uncontained_package(plugin_dir, zf.namelist(), members, manifest.get("files", []))
+        members = [name for name in package_zip.namelist() if not is_doc_member(name)]
+        _refuse_uncontained_package(
+            plugin_dir, package_zip.namelist(), members, manifest.get("files", []),
+        )
         # Measured first: it reads only the zip's own directory, while the next check hashes every
         # kept file the package left out.
-        refuse_package_that_does_not_fit(zf, plugin_root, members)
+        refuse_package_that_does_not_fit(package_zip, plugin_root, members)
         refuse_unbacked_left_out_files(plugin_dir, members, manifest)
         staged_dir = fresh_staged_dir(plugin_root, plugin_dir)
         with dropped_on_refusal(staged_dir):
-            _stage(zf, members, manifest, plugin_dir, staged_dir)
-    return StagedPackage(manifest, plugin_dir, staged_dir, len(members), plugin_dir.is_dir())
+            _stage(package_zip, members, manifest, plugin_dir, staged_dir)
+    return StagedPackage(manifest, plugin_dir, staged_dir, len(members), plugin_dir.is_dir(),
+                         shipped_paths(members))
+
+
+def shipped_paths(members: list[str]) -> frozenset[str]:
+    """The paths the package's own files take in the plugin folder, which the carry leaves to it."""
+    return frozenset(os.path.normpath(member) for member in members)
 
 
 def _stage(
-    zf: zipfile.ZipFile, members: list[str], manifest: dict, plugin_dir: Path, staged_dir: Path,
+    package_zip: zipfile.ZipFile, members: list[str], manifest: dict, plugin_dir: Path,
+    staged_dir: Path,
 ) -> None:
     """Unpack the package into its staged copy, bring over what the installed version keeps, and
     refuse a package whose Python dependencies were never baked into it."""
+    _write_staged_copy(package_zip, members, staged_dir)
+    if plugin_dir.is_dir():
+        not_carried = left_behind(plugin_dir, manifest) | shipped_paths(members)
+        carry_installed_state(plugin_dir, staged_dir, not_carried)
+    _refuse_unbaked_dependencies(staged_dir)
+
+
+def _write_staged_copy(package_zip: zipfile.ZipFile, members: list[str], staged_dir: Path) -> None:
     try:
-        write_members(zf, staged_dir, members)
+        write_members(package_zip, staged_dir, members)
     except (zipfile.BadZipFile, OSError) as damage:
         raise ValueError(f"the package did not unpack: {damage}") from damage
     shutil.rmtree(staged_dir / "doc", ignore_errors=True)
-    if plugin_dir.is_dir():
-        carry_installed_state(plugin_dir, staged_dir, left_behind(plugin_dir, manifest))
+
+
+def _refuse_unbaked_dependencies(staged_dir: Path) -> None:
     reject_conflicting_dep_files(staged_dir)
     reject_unbaked_deps(staged_dir)

@@ -16,6 +16,7 @@ from api.routes.refusals import refusal_detail
 from core.packages import archive
 from core.packages.errors import IncompatiblePairError
 from core.packages.pair_guard import DAEMON_SIDE, guard_daemon_reaches_the_package_floor
+from tests.core.packages.staged_update.staging_probes import refuse_staging
 from tests.package_fixtures import package_bytes
 from version import DAEMON_VERSION
 
@@ -66,7 +67,10 @@ def test_the_floor_may_be_written_unquoted_in_the_manifest() -> None:
         guard_daemon_reaches_the_package_floor({"min_daemon_version": 99.0})
 
 
-def test_unpack_refuses_before_a_byte_of_the_package_is_written(tmp_path: Path) -> None:
+def test_unpack_refuses_before_a_byte_of_the_package_is_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    refuse_staging(monkeypatch)
     package = tmp_path / "p.b3"
     package.write_bytes(package_bytes(
         {"name": "alpha", "version": "1.0", "min_daemon_version": "99.0.0",
@@ -76,7 +80,6 @@ def test_unpack_refuses_before_a_byte_of_the_package_is_written(tmp_path: Path) 
     plugin_root = tmp_path / "plugins"
     with pytest.raises(IncompatiblePairError):
         archive.unpack_package(plugin_root, package)
-    assert not (plugin_root / "alpha").exists()
 
 
 def test_a_package_this_daemon_reaches_still_unpacks(tmp_path: Path) -> None:

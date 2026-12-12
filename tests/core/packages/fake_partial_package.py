@@ -2,11 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A made-up plugin and a package of its next version that carries only the file that changed,
 shared by the single and the batched update tests so both check the same left-out file."""
-import hashlib
-import io
 import json
-import zipfile
 from pathlib import Path
+
+from tests.package_fixtures import file_entry, raw_package_bytes
 
 PLUGIN = "spoolman"
 KEPT = "files/daemon.bin"
@@ -14,26 +13,18 @@ CHANGED = "files/settings.cfg"
 KEPT_BYTES = b"the binary the printer already holds"
 
 
-def entry(path: str, content: bytes) -> dict:
-    return {"path": path, "sha256": hashlib.sha256(content).hexdigest(), "mode": "644"}
-
-
 def manifest(version: str) -> dict:
     return {
         "name": PLUGIN, "version": version,
         "install": {"dirs": [], "symlinks": [], "patches": [], "start": [], "templates": []},
-        "files": [entry(KEPT, KEPT_BYTES), entry(CHANGED, f"v{version}\n".encode())],
+        "files": [file_entry(KEPT, KEPT_BYTES), file_entry(CHANGED, f"v{version}\n".encode())],
     }
 
 
 def partial_package(tmp_path: Path, version: str) -> Path:
     """A package listing both files but carrying only the changed one."""
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as package:
-        package.writestr("manifest.json", json.dumps(manifest(version)))
-        package.writestr(CHANGED, f"v{version}\n")
     package_path = tmp_path / f"{PLUGIN}-{version}.b3"
-    package_path.write_bytes(buffer.getvalue())
+    package_path.write_bytes(raw_package_bytes(manifest(version), {CHANGED: f"v{version}\n"}))
     return package_path
 
 

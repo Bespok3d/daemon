@@ -12,14 +12,14 @@ from pathlib import Path
 from ..results import item, phase
 from .archive import StagedPackage, unpack_package
 from .batch_rows import failed_result, install_error, refusal_reason
-from .deactivation import deactivate_plugin, finalize_install_outcome
+from .deactivation import deactivate_plugin
 from .errors import MissingSettingError
-from .extraction import discard_if_first_install
 from .file_drift import refuse_changed_package
 from .installer import PhaseListener, apply_install_deferred
 from .integrity import IntegrityError
-from .staged_install import put_in_place
-from .staging import dropped_on_refusal
+from .staged_update.staged_install import put_in_place
+from .staged_update.staging import dropped_on_refusal
+from .staged_update.update_outcome import finalized, kept_or_undone
 from .user_vars import (
     persist_user_vars,
     refuse_missing_settings,
@@ -62,7 +62,7 @@ def apply_one(
 ) -> tuple[dict, list[str]]:
     """Apply one package's install, deferring its restart. A failure is contained to this plugin
     (recover_one's pattern): a refused package leaves the installed version as it was, and a raised
-    or failed-phase apply deactivates it; either returns a failed result, so the rest of the batch
+    or failed-phase apply puts it back; either returns a failed result, so the rest of the batch
     still completes."""
     staged = unpack_package(plugin_root, package_path)
     plugin_id, plugin_dir = staged.manifest["name"], staged.plugin_dir
@@ -70,40 +70,64 @@ def apply_one(
     full_vars = with_plugin_venv({**base_vars, **settings}, plugin_id)
     extract = phase("extract", "Unpack", [item(f"Extracted {staged.file_count} files", ok=True)])
     notify(extract)
-    refusal = _refused_while_staged(staged, full_vars)
-    if refusal is not None:
-        return failed_result(plugin_id, refusal, [extract]), []
-    retired = _put_in_place_contained(staged, base_vars, full_vars)
+    retired = _swapped_in(staged, base_vars, full_vars)
     if isinstance(retired, str):
         return failed_result(plugin_id, retired, [extract]), []
     notify(retired)
+    applied = _applied_phases(plugin_root, staged, settings, full_vars, notify)
+    if isinstance(applied, str):
+        return _undone(staged, applied, [extract, retired], base_vars, notify)
+    phases, deferred = applied
+    log = finalized(plugin_dir, full_vars, [extract, retired, *phases])
+    if not all(logged_phase["ok"] for logged_phase in log):
+        return _undone(staged, "update phase failed", log, base_vars, notify)
+    ok_row = {"plugin_id": plugin_id, "ok": True, "skipped": False, "reason": "", "log": log}
+    return ok_row, deferred
+
+
+def _swapped_in(
+    staged: StagedPackage, base_vars: dict[str, str], full_vars: dict[str, str],
+) -> dict | str:
+    """The dropped-links phase once the new version is in place, or why it is not."""
+    refusal = _refused_while_staged(staged, full_vars)
+    if refusal is not None:
+        return refusal
+    return _put_in_place_contained(staged, base_vars, full_vars)
+
+
+def _applied_phases(
+    plugin_root: Path,
+    staged: StagedPackage,
+    settings: dict[str, str],
+    full_vars: dict[str, str],
+    notify: PhaseListener,
+) -> tuple[list[dict], list[str]] | str:
+    """The install phases and their deferred restarts, or why the apply raised. A raised apply is
+    switched off here, so nothing of it stays wired before it is put back or taken off."""
     try:
-        persist_user_vars(plugin_dir, settings)
-        phases, deferred = apply_install_deferred(
-            plugin_root, plugin_dir, staged.manifest, full_vars, notify,
+        persist_user_vars(staged.plugin_dir, settings)
+        return apply_install_deferred(
+            plugin_root, staged.plugin_dir, staged.manifest, full_vars, notify,
         )
     except Exception as exc:  # noqa: BLE001 - one plugin's apply error must NOT abort the batch
         reason = install_error(exc)
-        deactivate_plugin(plugin_dir, full_vars, reason)
-        discard_if_first_install(plugin_dir, staged.replacing_an_install)
-        return failed_result(plugin_id, reason, [extract, retired]), []
-    result = _settled_result(plugin_id, plugin_dir, full_vars, [extract, retired, *phases],
-                             staged.replacing_an_install)
-    return result, (deferred if result["ok"] else [])
+        deactivate_plugin(staged.plugin_dir, full_vars, reason)
+        return reason
 
 
-def _settled_result(
-    plugin_id: str,
-    plugin_dir: Path,
-    full_vars: dict[str, str],
+def _undone(
+    staged: StagedPackage,
+    reason: str,
     log: list[dict],
-    replacing_an_install: bool,
-) -> dict:
-    """Settle a finished apply by its phase log: a plugin whose required phase failed is switched
-    off, and one that failed on its FIRST install is taken back off the printer entirely."""
-    finalize_install_outcome(plugin_dir, full_vars, log)
-    ok = all(logged_phase["ok"] for logged_phase in log)
-    if not ok:
-        discard_if_first_install(plugin_dir, replacing_an_install)
-    return {"plugin_id": plugin_id, "ok": ok, "skipped": False,
-            "reason": "" if ok else "update phase failed", "log": log}
+    base_vars: dict[str, str],
+    notify: PhaseListener,
+) -> tuple[dict, list[str]]:
+    """A failed first install comes off the printer, and a failed update puts the installed version
+    back at once; its restart joins the batch's single restart. A plugin that worked keeps its
+    replaced version until that restart has judged it (`batch_updates.py`)."""
+    put_back, put_back_restarts = kept_or_undone(
+        staged.plugin_dir, staged.replacing_an_install, False, base_vars,
+    )
+    for put_back_phase in put_back:
+        notify(put_back_phase)
+    return failed_result(staged.manifest["name"], reason, [*log, *put_back]), put_back_restarts

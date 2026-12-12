@@ -10,6 +10,7 @@ names the plugins the safety net switched off, which recovery re-applies too, `s
 makes the kept files of the plugins that stay off the new firmware's, and `reboot_replaces` keeps
 the net's check for after a reboot.
 """
+from .net_report import with_net_report
 from .phases import restart_phases
 from .reapply import ServiceLedger, recover_one
 from .reboot_replaces import check_after_reboot
@@ -24,4 +25,5 @@ __all__ = [
     "run_recovery",
     "restart_phases",
     "restart_services",
+    "with_net_report",
 ]

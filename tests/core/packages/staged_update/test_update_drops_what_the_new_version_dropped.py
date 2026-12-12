@@ -15,8 +15,9 @@ import pytest
 
 from core import packages
 from core.packages.switched_off_marker import DEACTIVATED_MARKER
-from core.packages.wiring_record import WIRING_RECORD, forget_recorded_paths, recorded_links
+from core.packages.wiring_record import WIRING_RECORD
 from tests.core.packages.fake_service_plugin import (
+    AUTOSTART_LINK,
     BOOT_SCRIPT,
     PLUGIN_ID,
     Printer,
@@ -25,7 +26,6 @@ from tests.core.packages.fake_service_plugin import (
 )
 
 STOCK_CONFIG = "# the printer's own b.cfg\n"
-AUTOSTART_LINK = "etc/init.d/autostart/s65worker"
 
 
 def _recorded_paths(printer: Printer) -> set[str]:
@@ -51,19 +51,30 @@ def _record_stale_link(printer: Printer) -> Path:
     return stale
 
 
-def test_an_update_unwires_a_dropped_link_and_puts_the_stock_file_back(
-    printer: Printer, tmp_path: Path,
-) -> None:
+def _update_dropping_the_stock_link(printer: Printer, tmp_path: Path) -> Path:
+    """0.1.0 links over the printer's own b.cfg, and 0.2.0 no longer lists it."""
     stock = _with_stock_config(printer)
     install_version(printer, tmp_path, worker_manifest("0.1.0", ["a.cfg", "b.cfg"]))
     assert stock.is_symlink()
-
     install_version(printer, tmp_path, worker_manifest("0.2.0", ["a.cfg"]))
+    return stock
+
+
+def test_an_update_unwires_a_dropped_link_and_puts_the_stock_file_back(
+    printer: Printer, tmp_path: Path,
+) -> None:
+    stock = _update_dropping_the_stock_link(printer, tmp_path)
 
     assert not stock.is_symlink()
     assert stock.read_text() == STOCK_CONFIG
     assert printer.link("a.cfg").is_symlink()
     assert str(stock) not in _recorded_paths(printer)
+
+
+def test_an_uninstall_after_such_an_update_keeps_the_stock_file(
+    printer: Printer, tmp_path: Path,
+) -> None:
+    stock = _update_dropping_the_stock_link(printer, tmp_path)
 
     packages.uninstall(PLUGIN_ID, printer.vars)
 
@@ -86,7 +97,7 @@ def test_an_update_that_drops_the_service_stops_it_and_removes_its_startup_files
     assert not (printer.plugin_dir / BOOT_SCRIPT).exists()
 
 
-def test_an_update_whose_dropped_link_cannot_be_unwired_reports_it_and_switches_off(
+def test_an_update_whose_dropped_link_cannot_be_unwired_reports_it_and_puts_the_old_one_back(
     printer: Printer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     install_version(printer, tmp_path, worker_manifest("0.1.0", ["a.cfg", "b.cfg"]))
@@ -103,7 +114,12 @@ def test_an_update_whose_dropped_link_cannot_be_unwired_reports_it_and_switches_
     log = install_version(printer, tmp_path, worker_manifest("0.2.0", ["a.cfg"]))
 
     assert [logged["ok"] for logged in log if logged["id"] == "retire"] == [False]
-    assert (printer.plugin_dir / DEACTIVATED_MARKER).exists()
+    assert [logged["ok"] for logged in log if logged["id"] == "rollback"] == [True]
+    assert not (printer.plugin_dir / DEACTIVATED_MARKER).exists()
+    installed = json.loads((printer.plugin_dir / "manifest.json").read_text())
+    assert installed["version"] == "0.1.0"
+    assert printer.link("a.cfg").is_symlink()
+    assert printer.link("b.cfg").is_symlink()
 
 
 def test_deactivate_removes_a_link_only_the_wiring_record_names(
@@ -129,21 +145,3 @@ def test_uninstall_with_an_unreadable_manifest_removes_the_recorded_links(
     assert not stale.is_symlink()
     assert not printer.link("a.cfg").is_symlink()
 
-
-def test_recorded_links_are_the_unlink_steps_and_the_links_that_moved_a_stock_file_aside(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / WIRING_RECORD).write_text(json.dumps({"reversions": [
-        {"path": "/cfg/linked.cfg", "action": "unlink"},
-        {"path": "/cfg/over_stock.cfg", "action": "restore",
-         "backup": str(tmp_path / "symlink_orig" / "__cfg__over_stock.cfg")},
-        {"path": "/cfg/patched.cfg", "action": "restore",
-         "backup": str(tmp_path / "patches_orig" / "__cfg__patched.cfg")},
-    ]}))
-
-    assert recorded_links(tmp_path) == {"/cfg/linked.cfg", "/cfg/over_stock.cfg"}
-
-    forget_recorded_paths(tmp_path, {"/cfg/linked.cfg"})
-
-    kept = json.loads((tmp_path / WIRING_RECORD).read_text())["reversions"]
-    assert [step["path"] for step in kept] == ["/cfg/over_stock.cfg", "/cfg/patched.cfg"]

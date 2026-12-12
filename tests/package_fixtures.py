@@ -36,17 +36,15 @@ def _is_listable(name: str) -> bool:
     )
 
 
+def file_entry(path: str, content: Member) -> dict:
+    """The manifest files[] entry the packer records for one member."""
+    return {"path": path, "sha256": hashlib.sha256(_as_bytes(content)).hexdigest(), "mode": "644"}
+
+
 def files_entries(members: Mapping[str, Member]) -> list[dict]:
     """The manifest files[] entries covering every member a manifest is able to list."""
-    return [
-        {
-            "path": name,
-            "sha256": hashlib.sha256(_as_bytes(content)).hexdigest(),
-            "mode": "644",
-        }
-        for name, content in sorted(members.items())
-        if _is_listable(name)
-    ]
+    return [file_entry(name, content) for name, content in sorted(members.items())
+            if _is_listable(name)]
 
 
 def with_declared_files(manifest: dict, members: Mapping[str, Member]) -> dict:
@@ -60,9 +58,20 @@ def with_declared_files(manifest: dict, members: Mapping[str, Member]) -> dict:
 
 def package_bytes(manifest: dict, members: Mapping[str, Member]) -> bytes:
     """A .b3 carrying `members`, with files[] filled in unless the caller declared its own."""
+    declared = with_declared_files(manifest, members)
+    return zip_bytes({"manifest.json": json.dumps(declared), **members})
+
+
+def raw_package_bytes(manifest: dict, members: Mapping[str, Member]) -> bytes:
+    """A .b3 whose manifest is written exactly as given, files[] never derived: the shape of a
+    crafted archive, where the member list and the signed manifest disagree."""
+    return zip_bytes({"manifest.json": json.dumps(manifest), **members})
+
+
+def zip_bytes(members: Mapping[str, Member]) -> bytes:
+    """A plain zip of `members`, each written under its own name."""
     buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as package:
-        package.writestr("manifest.json", json.dumps(with_declared_files(manifest, members)))
+    with zipfile.ZipFile(buffer, "w") as archive:
         for name, content in members.items():
-            package.writestr(name, _as_bytes(content))
+            archive.writestr(name, _as_bytes(content))
     return buffer.getvalue()

@@ -4,8 +4,6 @@
 does not fit, or one that did not unpack, never as a printer fault, and never after reading every
 kept file for a package that cannot fit anyway."""
 
-import json
-import zipfile
 from pathlib import Path
 
 import pytest
@@ -14,11 +12,11 @@ from core.packages import archive, unpacked_size
 from tests.core.packages.fake_partial_package import (
     CHANGED,
     KEPT_BYTES,
-    entry,
     installed,
     manifest,
     partial_package,
 )
+from tests.package_fixtures import file_entry, raw_package_bytes
 
 # One name part past the 255 bytes a Linux or macOS filesystem takes.
 _NAME_TOO_LONG = "files/" + "n" * 300
@@ -31,12 +29,10 @@ def _no_free_space(_destination: Path) -> int:
 
 def _package_with_a_name_too_long(tmp_path: Path) -> Path:
     long_named_manifest = manifest("2.0")
-    long_named_manifest["files"].append(entry(_NAME_TOO_LONG, _LONG_NAMED_BYTES))
+    long_named_manifest["files"].append(file_entry(_NAME_TOO_LONG, _LONG_NAMED_BYTES))
     package_path = tmp_path / "long-name.b3"
-    with zipfile.ZipFile(package_path, "w") as package:
-        package.writestr("manifest.json", json.dumps(long_named_manifest))
-        package.writestr(CHANGED, "v2.0\n")
-        package.writestr(_NAME_TOO_LONG, _LONG_NAMED_BYTES)
+    shipped = {CHANGED: b"v2.0\n", _NAME_TOO_LONG: _LONG_NAMED_BYTES}
+    package_path.write_bytes(raw_package_bytes(long_named_manifest, shipped))
     return package_path
 
 
