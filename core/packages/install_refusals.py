@@ -16,6 +16,7 @@ from .dependencies import installed_conflicts, unsatisfied_requirements
 from .errors import ConflictError, PlacementError, RequirementError
 from .file_drift import refuse_changed_package
 from .placement_refusals import destination_holders, ui_module_refusal
+from .runas_refusal import runas_refusal
 from .user_vars import refuse_missing_settings
 
 
@@ -42,11 +43,15 @@ def refuse_unmet_dependencies(plugin_root: Path, plugin_id: str, manifest: dict)
 
 
 def refuse_unsafe_placements(plugin_root: Path, plugin_id: str, manifest: dict) -> None:
-    """A plugin placing a file another plugin already placed, or a web interface module the
-    printer does not accept."""
+    """A plugin placing a file another plugin already placed, a web interface module the printer
+    does not accept, or a service asking for a user the printer cannot give it."""
     holders = destination_holders(plugin_root, plugin_id, manifest, accepted=[])
     if holders:
         raise ConflictError(plugin_id, holders)
-    module_refusal = ui_module_refusal(plugin_id, manifest, jinni_client.capability_flags())
-    if module_refusal:
-        raise PlacementError(module_refusal)
+    printer_flags = jinni_client.capability_flags()
+    refusal = (
+        ui_module_refusal(plugin_id, manifest, printer_flags)
+        or runas_refusal(plugin_id, manifest, printer_flags)
+    )
+    if refusal:
+        raise PlacementError(refusal)

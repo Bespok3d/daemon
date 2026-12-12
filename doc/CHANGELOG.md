@@ -2,6 +2,11 @@
 
 ## 0.16.0
 
+A plugin's service can now say which kind of user it runs as, such as the Klipper user, instead of
+always running as root. The printer's adapter decides which real user that is. If the printer cannot
+run the service as asked, the install is refused before anything is written, and the message says an
+adapter update may add it. A service that says nothing still runs as root, as before.
+
 The check that the daemon still answers in the shape the app expects now reads the one shared
 sample from the published contract package, instead of a copy kept in this repo and another in the
 app.

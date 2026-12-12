@@ -16,6 +16,7 @@ from .. import jinni_client
 from .batch_plan import BatchPlan, Spec
 from .dependencies import installed_conflicts, provided_services, unsatisfied_requirements
 from .placement_refusals import destination_holders, ui_module_refusal
+from .runas_refusal import runas_refusal
 
 
 def _conflict_reason(plugin_root: Path, manifest: dict, accepted: list[dict]) -> str | None:
@@ -79,6 +80,7 @@ def refused_packages(
             _conflict_reason(plugin_root, manifest, accepted)
             or _requirement_reason(plugin_root, manifest, specs)
             or ui_module_refusal(manifest["name"], manifest, printer_flags)
+            or runas_refusal(manifest["name"], manifest, printer_flags)
         )
         if reason is None:
             accepted.append(manifest)
