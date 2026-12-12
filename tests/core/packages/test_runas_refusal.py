@@ -96,3 +96,15 @@ def test_a_batch_accepts_a_class_the_printer_maps(plugin_root: Path) -> None:
     )
 
     assert refused == {}
+
+
+def test_every_unmet_class_is_named_once() -> None:
+    manifest = _service_manifest("octoeverywhere", "web")
+    manifest["install"]["service"] += [
+        {"name": "two", "command": "/opt/two", "runas": "nobody"},
+        {"name": "three", "command": "/opt/three", "runas": "web"},
+    ]
+
+    sentence = runas_refusal("octoeverywhere", manifest, KLIPPER_HOST_FLAGS) or ""
+
+    assert '"nobody", "web" user' in sentence

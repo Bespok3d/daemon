@@ -72,7 +72,8 @@ class MissingSettingError(Exception):
 
 
 class PlacementError(ValueError):
-    """Install was refused because the package places a file the way this printer does not accept
-    (a web interface module without its permission, on a printer that cannot host one, or under
-    another plugin's name). A bad package rather than a printer state, so it answers as one; the
-    message is the sentence the user is shown."""
+    """Install was refused because the package asks for something this printer does not accept: a
+    web interface module without its permission, on a printer that cannot host one, or under another
+    plugin's name, or a service running as a user class the printer does not map. A bad package
+    rather than a printer state, so it answers as one; the message is the sentence the user is
+    shown."""

@@ -10,7 +10,7 @@ that class is; it says so by advertising one capability flag per class it maps. 
 
 from protocol import runas_flag
 
-ROOT_CLASS = "root"
+_ROOT_CLASS = "root"
 
 
 def _declared_classes(manifest: dict) -> list[object]:
@@ -18,8 +18,10 @@ def _declared_classes(manifest: dict) -> list[object]:
     return [service.get("runas") for service in services if isinstance(service, dict)]
 
 
-def _printer_runs_as(declared: object, printer_flags: set[str]) -> bool:
-    if declared is None or declared == ROOT_CLASS:
+def printer_runs_as(declared: object, printer_flags: set[str]) -> bool:
+    """Whether the printer can run a service as the declared class: root always, any other class
+    only when the jinni advertises that it maps it."""
+    if declared is None or declared == _ROOT_CLASS:
         return True
     return isinstance(declared, str) and runas_flag(declared) in printer_flags
 
@@ -27,13 +29,14 @@ def _printer_runs_as(declared: object, printer_flags: set[str]) -> bool:
 def runas_refusal(plugin_id: str, manifest: dict, printer_flags: set[str]) -> str | None:
     """The sentence the user is shown when a service of this plugin asks for a user class the
     printer does not map, or None when every service can run as declared."""
-    unmet = [
-        declared for declared in _declared_classes(manifest)
-        if not _printer_runs_as(declared, printer_flags)
-    ]
+    unmet = sorted({
+        str(declared) for declared in _declared_classes(manifest)
+        if not printer_runs_as(declared, printer_flags)
+    })
     if not unmet:
         return None
+    named = ", ".join(f'"{runas_class}"' for runas_class in unmet)
     return (
-        f'{plugin_id} needs to run a service as the "{unmet[0]}" user, which this printer does not '
+        f"{plugin_id} needs to run a service as the {named} user, which this printer does not "
         "offer. An update of the printer's adapter may add it."
     )

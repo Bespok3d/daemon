@@ -20,3 +20,10 @@ def test_write_one_service_script_guards_unsupported_printer(tmp_path: Path) -> 
     item = services._write_one_service_script({"name": "feed"}, tmp_path, {}, flags=set())
     assert item["ok"] is False
     assert "managed services not supported" in item["label"]
+
+
+def test_write_one_service_script_refuses_a_class_the_printer_does_not_map(tmp_path: Path) -> None:
+    service = {"name": "feed", "command": "/opt/run", "runas": "web"}
+    item = services._write_one_service_script(service, tmp_path, {}, flags={"managed-service"})
+    assert item["ok"] is False
+    assert '"web" user' in item["label"]

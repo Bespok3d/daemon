@@ -19,7 +19,7 @@ from .contracts import (
     OomReport,
     ServiceHealth,
 )
-from .runas import RUNAS_FLAG_PREFIX, runas_flag
+from .runas import runas_flag
 from .wire import (
     HELLO,
     PROTOCOL_VERSION,
@@ -50,7 +50,6 @@ __all__ = [
     "HEALTH_CALL_TIMEOUT_S",
     "HELLO",
     "PROTOCOL_VERSION",
-    "RUNAS_FLAG_PREFIX",
     "SUBSCRIBE_BLOCKED_ACTIONS",
     "ActionResult",
     "CommandEffect",

@@ -12,6 +12,7 @@ from .. import jinni_client
 from ..autostart import service_placement
 from ..results import item, phase
 from .init_scripts import write_init_script
+from .runas_refusal import printer_runs_as
 from .user_vars import expand
 
 
@@ -29,6 +30,11 @@ def _write_one_service_script(service: dict, plugin_dir: Path, vars: dict[str, s
         return item(
             f"{placement['script']}: managed services not supported on this printer", ok=False
         )
+    if not printer_runs_as(service.get("runas"), flags):
+        # Install refuses this before a file lands; recovery onto an adapter that no longer maps the
+        # class reaches here, and an older jinni would silently run the service as root.
+        refusal = f'this printer cannot run it as the "{service.get("runas")}" user'
+        return item(f'{placement["script"]}: {refusal}', ok=False)
     return write_init_script(
         plugin_dir, placement,
         lambda: jinni_client.render_service_script(_expand_service(service, vars), vars),

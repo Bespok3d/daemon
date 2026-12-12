@@ -26,6 +26,7 @@ def refuse_staged(plugin_root: Path, staged: StagedPackage, full_vars: dict[str,
     plugin_id: str = staged.manifest["name"]
     refuse_unmet_dependencies(plugin_root, plugin_id, staged.manifest)
     refuse_unsafe_placements(plugin_root, plugin_id, staged.manifest)
+    refuse_unmet_runas(plugin_id, staged.manifest)
     refuse_missing_settings(staged.manifest, full_vars)
     refuse_changed_package(staged.staged_dir, staged.manifest)
     # Raises on an install section no printer can apply, which would otherwise fail after the swap.
@@ -43,15 +44,18 @@ def refuse_unmet_dependencies(plugin_root: Path, plugin_id: str, manifest: dict)
 
 
 def refuse_unsafe_placements(plugin_root: Path, plugin_id: str, manifest: dict) -> None:
-    """A plugin placing a file another plugin already placed, a web interface module the printer
-    does not accept, or a service asking for a user the printer cannot give it."""
+    """A plugin placing a file another plugin already placed, or a web interface module the
+    printer does not accept."""
     holders = destination_holders(plugin_root, plugin_id, manifest, accepted=[])
     if holders:
         raise ConflictError(plugin_id, holders)
-    printer_flags = jinni_client.capability_flags()
-    refusal = (
-        ui_module_refusal(plugin_id, manifest, printer_flags)
-        or runas_refusal(plugin_id, manifest, printer_flags)
-    )
+    module_refusal = ui_module_refusal(plugin_id, manifest, jinni_client.capability_flags())
+    if module_refusal:
+        raise PlacementError(module_refusal)
+
+
+def refuse_unmet_runas(plugin_id: str, manifest: dict) -> None:
+    """A service asking to run as a user class the printer does not map."""
+    refusal = runas_refusal(plugin_id, manifest, jinni_client.capability_flags())
     if refusal:
         raise PlacementError(refusal)
