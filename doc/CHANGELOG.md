@@ -2,6 +2,9 @@
 
 ## 0.16.0
 
+The daemon's README and contributing guide now link to the Bespok3d Discord, where Botspok3d
+answers questions about the docs.
+
 A plugin can now add a module to the printer's web interface. It must ask for the ui-module
 permission, the module must carry the plugin's own name, and the printer's adapter must say it can
 host one. Otherwise the printer refuses the plugin and tells you why.

@@ -28,3 +28,5 @@ second computer asks for access, then an already-authorized client approves it).
 are verified app-side before install, not on the printer: the constrained 512MB board cannot carry
 on-printer GPG, so bearer-token auth over cert-pinned HTTPS plus app-side verification is the trust
 model.
+
+Stuck? Ask on the [Bespok3d Discord](https://discord.gg/ErHMzNCHrE). Botspok3d there knows all the docs and answers questions.
