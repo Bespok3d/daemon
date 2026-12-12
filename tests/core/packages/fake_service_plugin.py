@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from core import jinni_client, packages
-from protocol import ActionResult
+from protocol import ActionResult, runas_flag
 from tests.fakes import FakeKlipperJinni
 from tests.package_fixtures import package_bytes
 
@@ -30,6 +30,7 @@ BOOT_SCRIPT = f"etc/init.d/s65{SERVICE}"
 AUTOSTART_LINK = f"etc/init.d/autostart/s65{SERVICE}"
 DATA_FOLDER = "spool-worker-data"
 SCRIPT_BODY = "#!/bin/sh\nexec /usr/bin/worker\n"
+KLIPPER_CLASS = "klipper"
 
 
 class ServiceJinni(FakeKlipperJinni):
@@ -40,7 +41,7 @@ class ServiceJinni(FakeKlipperJinni):
         self.ran: list[str] = []
 
     def capability_flags(self) -> set[str]:
-        return {"managed-service"}
+        return {"managed-service", runas_flag(KLIPPER_CLASS)}
 
     def render_service_script(self, service: dict, paths: dict[str, str]) -> str:
         return SCRIPT_BODY
@@ -52,13 +53,13 @@ class ServiceJinni(FakeKlipperJinni):
 
 @dataclass
 class Printer:
-    """The fake printer a test installs on: where plugins live, the variables the daemon passes,
-    the jinni, and every hand-over to the runtime user."""
+    """The fake printer a test installs on, and every hand-over to the runtime user or to root."""
 
     plugin_root: Path
     vars: dict[str, str]
     jinni: ServiceJinni
     given_to_runtime_user: list[str] = field(default_factory=list)
+    taken_back_for_root: list[str] = field(default_factory=list)
     sealed_for_root: set[int] = field(default_factory=set)
 
     @property
@@ -85,12 +86,12 @@ def printer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Printer:
         "BESPOK3D": str(b3d), "BESPOK3D_KLIPPER": str(b3d / "config"), "RUNTIME_USER": RUNTIME_USER,
     }
     fake = Printer(plugin_root, printer_vars, jinni)
-    _record_hand_overs(monkeypatch, fake.given_to_runtime_user)
+    _record_hand_overs(monkeypatch, fake)
     _record_seals(monkeypatch, fake.sealed_for_root)
     return fake
 
 
-def _record_hand_overs(monkeypatch: pytest.MonkeyPatch, given: list[str]) -> None:
+def _record_hand_overs(monkeypatch: pytest.MonkeyPatch, fake: Printer) -> None:
     users = {RUNTIME_USER: types.SimpleNamespace(pw_uid=RUNTIME_UID)}
     groups = {RUNTIME_USER: types.SimpleNamespace(gr_gid=RUNTIME_GID)}
     monkeypatch.setattr("pwd.getpwnam", users.__getitem__)
@@ -98,7 +99,9 @@ def _record_hand_overs(monkeypatch: pytest.MonkeyPatch, given: list[str]) -> Non
 
     def record_chown(path: str | Path, uid: int, gid: int, **_where: object) -> None:
         if (uid, gid) == (RUNTIME_UID, RUNTIME_GID):
-            given.append(str(path))
+            fake.given_to_runtime_user.append(str(path))
+        if (uid, gid) == (os.geteuid(), os.getegid()):
+            fake.taken_back_for_root.append(str(path))
 
     monkeypatch.setattr(os, "chown", record_chown)
 
@@ -116,9 +119,10 @@ def _record_seals(monkeypatch: pytest.MonkeyPatch, sealed: set[int]) -> None:
     monkeypatch.setattr(os, "fchown", record_fchown)
 
 
-def worker_manifest(version: str, links: list[str], service: bool = True) -> dict:
-    """The plugin at one version: a config file linked into Klipper's config folder for each
-    name in `links`, its data folder, and its service when `service` is set."""
+def worker_manifest(version: str, links: list[str], service: bool = True,
+                    runas: str | None = None) -> dict:
+    """The plugin at one version: a config per name in `links` linked into Klipper's config
+    folder, its data folder, and its service when `service` is set, as root unless `runas`."""
     install: dict = {
         "dirs": [], "patches": [], "start": [], "templates": [], "data": [DATA_FOLDER],
         "symlinks": [
@@ -126,7 +130,8 @@ def worker_manifest(version: str, links: list[str], service: bool = True) -> dic
         ],
     }
     if service:
-        install["service"] = [{"name": SERVICE, "command": "/usr/bin/worker", "autostart": True}]
+        worker = {"name": SERVICE, "command": "/usr/bin/worker", "autostart": True}
+        install["service"] = [{**worker, "runas": runas} if runas else worker]
     return {"name": PLUGIN_ID, "version": version, "install": install,
             "permissions": ["klipper-config", "managed-service"] if service else ["klipper-config"],
             "requires": {"variables": [{"name": "WORKER_PORT", "required": True}]}}

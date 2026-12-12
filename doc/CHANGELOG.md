@@ -7,6 +7,14 @@ always running as root. The printer's adapter decides which real user that is. I
 run the service as asked, the install is refused before anything is written, and the message says an
 adapter update may add it. A service that says nothing still runs as root, as before.
 
+A plugin with a service that runs as root, a kernel module, a start or stop command, or a program
+for the printer's own command path now keeps all its files, and its data folders, owned by root.
+Before, the Klipper user owned them, so anything running as that user could change a program the
+printer then ran as root. In every other plugin, the records the daemon keeps about it (its manifest,
+its settings, its saved copies of the printer's files) are now root's too, for the same reason.
+Plugins already installed are fixed when the daemon starts. Klipper still reads their config files
+as before.
+
 A plugin must now ask permission for every kind of file it adds or changes, a service it runs, and a
 restart it needs. A plugin that does more than it asks for is refused before anything is written. A
 plugin already on the printer is never switched off by this after a firmware update.

@@ -11,7 +11,7 @@ import pytest
 from core.packages.root_only import (
     NOT_A_PLAIN_PATH,
     boot_script_chain,
-    seal_boot_script,
+    seal_root_only,
     write_root_only,
 )
 
@@ -51,7 +51,7 @@ def test_sealing_an_existing_script_takes_back_what_an_older_daemon_left_writabl
     for left_writable in _chain(tmp_path):
         left_writable.chmod(0o777)
 
-    seal_boot_script(tmp_path, SCRIPT)
+    seal_root_only(tmp_path, SCRIPT)
 
     _assert_root_only(_chain(tmp_path))
 
@@ -59,7 +59,7 @@ def test_sealing_an_existing_script_takes_back_what_an_older_daemon_left_writabl
 def test_sealing_a_script_whose_folder_is_not_there_yet_leaves_it_to_the_install(
     tmp_path: Path,
 ) -> None:
-    seal_boot_script(tmp_path, SCRIPT)
+    seal_root_only(tmp_path, SCRIPT)
 
     assert not (tmp_path / "etc").exists()
 

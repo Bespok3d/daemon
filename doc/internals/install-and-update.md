@@ -157,12 +157,30 @@ Install, update, batch update, reconfigure, file restore and recovery after OTA 
 - every boot script, and every folder from the plugin folder down to it, stays root's with mode 755
   (`core/packages/root_only.py`). Root runs those scripts at every boot, so the runtime user must not
   be able to change one, nor rename it away from a folder it owns.
+- the daemon's own records (`manifest.json`, its signature, the saved settings, the wiring record,
+  the stock copies and link backups) and the plugin folder itself stay root's
+  (`core/packages/daemon_records.py`). Root runs the stored manifest's start commands on reconfigure
+  and recovery, and writes the stock copies back over the printer's files, so the runtime user must
+  not change or rename any of them.
+- a plugin root runs anything from (a service with no `runas` or `root`, a kernel module, an older
+  `start` command, a top-level `stop` command, a link into an init.d folder, a `system-bin`
+  placement: `core/packages/root_runs.py`) stays root's whole, data folders included, and is taken
+  back from the runtime user if an older daemon gave it away. A file the runtime user could change
+  there would let it run code as root. Mode 755 keeps every file readable, so Klipper still reads
+  the configs such a plugin places. A plugin that mixes a root part with a part running as another
+  user therefore keeps that part's data root's too: such parts ship as separate plugins.
+
+Reconfigure puts the owners right before it runs the start commands. Every daemon start also runs
+the ownership step over every installed plugin (`core/packages/ownership_mend.py`), so a plugin an
+older daemon left open is closed at once, not at its next update. A failure there is logged and the
+daemon serves on.
 
 The walk never follows a link and refuses a folder swapped for one. A boot script is written as a
 new file, never over an existing one, the same way through the older-jinni fallback
 (`core/jinni_client/services_sysv.py`).
 
-Guarded by `tests/core/packages/test_plugin_ownership.py` and `tests/core/packages/test_root_only.py`.
+Guarded by `tests/core/packages/test_plugin_ownership.py`, `tests/core/packages/test_root_only.py`,
+`tests/core/packages/test_root_runs.py` and `tests/api/test_lifespan.py`.
 
 ## A plugin whose manifest cannot be read
 

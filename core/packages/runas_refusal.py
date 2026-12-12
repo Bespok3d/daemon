@@ -18,10 +18,14 @@ def _declared_classes(manifest: dict) -> list[object]:
     return [service.get("runas") for service in services if isinstance(service, dict)]
 
 
+def runs_as_root(declared: object) -> bool:
+    return declared is None or declared == _ROOT_CLASS
+
+
 def printer_runs_as(declared: object, printer_flags: set[str]) -> bool:
     """Whether the printer can run a service as the declared class: root always, any other class
     only when the jinni advertises that it maps it."""
-    if declared is None or declared == _ROOT_CLASS:
+    if runs_as_root(declared):
         return True
     return isinstance(declared, str) and runas_flag(declared) in printer_flags
 

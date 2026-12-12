@@ -4,8 +4,12 @@
 
 The plugin runs as the runtime user, so its files and its data folders are that user's. Its boot
 scripts, and the folders above them inside the plugin, stay root's: the printer runs them as root at
-every boot (`root_only.py`). Run after install, update, recovery, reconfigure and restore, so each
-of them also mends what an older daemon left with the wrong owner.
+every boot (`root_only.py`), and so do the daemon's own records and the plugin folder itself
+(`daemon_records.py`). A plugin root runs anything from (`root_runs.py`) stays root's whole,
+data folders included: a file the runtime user could change there would let it run code as root.
+Mode 755 keeps every file readable, so Klipper still reads a config such a plugin places. Run after
+install, update, recovery, reconfigure and restore, so each of them also mends what an older daemon
+left with the wrong owner.
 """
 
 import grp
@@ -17,9 +21,12 @@ from pathlib import Path
 from .. import jinni_client
 from ..intent import DATA_DIR_TEMPLATE, normalize_install
 from ..results import item, phase
+from .daemon_records import daemon_record_paths, seal_daemon_records
 from .init_scripts import boot_script_sources
 from .members import stays_inside_its_parent_dir
-from .root_only import boot_script_chain, seal_boot_script
+from .owned_tree import chown_tree, root_owner
+from .root_only import boot_script_chain, seal_root_only
+from .root_runs import root_runs_plugin_files
 from .user_vars import expand
 
 PLUGIN_MODE = "755"
@@ -35,8 +42,11 @@ def fix_ownership(plugin_dir: Path, manifest: dict, vars: dict[str, str]) -> dic
     except Exception as unanswered:  # noqa: BLE001 - the jinni names the boot scripts; reported
         items.append(item("boot scripts located", ok=False, output=str(unanswered)))
         return phase("ownership", "Permissions", items)
-    if runtime_user:
-        kept_for_root = _root_only_paths(plugin_dir, boot_scripts)
+    if root_runs_plugin_files(manifest):
+        items.extend(_keep_for_root(plugin_dir, raw_install, vars))
+    elif runtime_user:
+        items.append(_seal_records(plugin_dir))
+        kept_for_root = _root_only_paths(plugin_dir, boot_scripts) | daemon_record_paths(plugin_dir)
         items.append(_give_plugin(plugin_dir, runtime_user, kept_for_root))
         items.extend(_give_data_folders(raw_install, vars, runtime_user))
     items.append(_seal_boot_scripts(plugin_dir, boot_scripts))
@@ -61,28 +71,10 @@ def _give_plugin(plugin_dir: Path, runtime_user: str, kept_for_root: set[str]) -
     label = f"chown -R {runtime_user} {plugin_dir.name}"
     try:
         owner = _user_and_group(runtime_user)
-        _chown_tree(plugin_dir, owner, kept_for_root)
+        chown_tree(plugin_dir, owner, kept_for_root)
     except (KeyError, OSError) as refused:
         return item(label, ok=False, output=str(refused))
     return item(label, ok=True)
-
-
-def _chown_tree(plugin_dir: Path, owner: tuple[int, int], kept_for_root: set[str]) -> None:
-    """Walked by open folder handles and never through a link, so a folder the plugin swaps for a
-    link while this runs cannot aim the walk outside the plugin."""
-    uid, gid = owner
-    if str(plugin_dir) not in kept_for_root:
-        os.chown(plugin_dir, uid, gid, follow_symlinks=False)
-    for folder, subfolders, files, folder_fd in os.fwalk(plugin_dir, follow_symlinks=False):
-        given = [name for name in [*subfolders, *files]
-                 if os.path.join(folder, name) not in kept_for_root]
-        _chown_in_folder(given, folder_fd, owner)
-
-
-def _chown_in_folder(names: list[str], folder_fd: int, owner: tuple[int, int]) -> None:
-    uid, gid = owner
-    for name in names:
-        os.chown(name, uid, gid, dir_fd=folder_fd, follow_symlinks=False)
 
 
 def _data_folders(raw_install: dict, vars: dict[str, str]) -> list[Path]:
@@ -104,18 +96,39 @@ def _give_data_folders(raw_install: dict, vars: dict[str, str], runtime_user: st
         if not data_folders:
             return []
         uid, gid = _user_and_group(runtime_user)
-        for folder in [data for data in data_folders if data.is_dir()]:
+        for folder in [data_folder for data_folder in data_folders if data_folder.is_dir()]:
             os.chown(folder, uid, gid, follow_symlinks=False)
     except (KeyError, OSError, ValueError) as refused:
         return [item(label, ok=False, output=str(refused))]
     return [item(label, ok=True)]
 
 
+def _keep_for_root(plugin_dir: Path, raw_install: dict, vars: dict[str, str]) -> list[dict]:
+    label = f"{plugin_dir.name} kept for root"
+    try:
+        data_folders = [data_folder for data_folder in _data_folders(raw_install, vars)
+                        if data_folder.is_dir()]
+        for tree in [plugin_dir, *data_folders]:
+            chown_tree(tree, root_owner(), set())
+    except (KeyError, OSError, ValueError) as refused:
+        return [item(label, ok=False, output=str(refused))]
+    return [item(label, ok=True)]
+
+
+def _seal_records(plugin_dir: Path) -> dict:
+    label = "daemon records root-only"
+    try:
+        seal_daemon_records(plugin_dir)
+    except (OSError, ValueError) as refused:
+        return item(label, ok=False, output=str(refused))
+    return item(label, ok=True)
+
+
 def _seal_boot_scripts(plugin_dir: Path, boot_scripts: list[str]) -> dict:
     label = "boot scripts root-only"
     try:
         for source in boot_scripts:
-            seal_boot_script(plugin_dir, source)
+            seal_root_only(plugin_dir, source)
     except (OSError, ValueError) as refused:
         return item(label, ok=False, output=str(refused))
     return item(label, ok=True)

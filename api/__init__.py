@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from core import jinni_client, packages
 from core.data_root import DATA_ROOT
-from core.packages import BlockedActionError
+from core.packages import BlockedActionError, ownership_mend
 from core.printer_identity import ensure_printer_uuid
 from core.watch.settings import load_settings
 
@@ -37,6 +37,22 @@ def _put_right_cut_off_updates() -> None:
         _log.exception("cut-off updates: could not put them right")
 
 
+def _mend_plugin_ownership() -> None:
+    """A plugin an older daemon left open to the runtime user is mended before anything else runs.
+    A failure is logged and the daemon serves on: the plugin is mended again at the next start."""
+    try:
+        phase_by_plugin = ownership_mend.mend_installed_ownership(
+            packages.PLUGIN_ROOT, jinni_client.paths(),
+        )
+    except Exception:  # noqa: BLE001 - the daemon serves on, the mend runs again at the next start
+        _log.exception("plugin owners: could not put them right")
+        return
+    failed = [f"{plugin_id} {step['label']}" for plugin_id, owned in phase_by_plugin.items()
+              for step in owned["items"] if not step["ok"]]
+    if failed:
+        _log.error("plugin owners: not put right: %s", ", ".join(failed))
+
+
 def _start_watch() -> None:
     """The watch is one feature: when it cannot start, the daemon serves on without it, so the app
     can still reach, recover and set up the printer."""
@@ -61,6 +77,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # watch reads the printer's own kernel log. So they run only where the jinni child does.
         if process is not None:
             await asyncio.to_thread(_put_right_cut_off_updates)
+            await asyncio.to_thread(_mend_plugin_ownership)
             await asyncio.to_thread(_start_watch)
         yield
     finally:

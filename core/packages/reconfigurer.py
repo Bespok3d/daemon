@@ -51,12 +51,10 @@ def run_reconfigure(
     refuse_missing_settings(manifest, full_vars)
     install_spec = normalize_install(manifest.get("install", {}), jinni_client.variant_facts())
     persist_user_vars(plugin_dir, settings)
+    rendered = render_templates(install_spec.get("templates", []), plugin_dir, full_vars)
+    owned = fix_ownership(plugin_dir, manifest, full_vars)
     start_phase, deferred = run_plugin_start_commands(install_spec.get("start", []), full_vars)
     operation_context = op_context(OperationKind.RECONFIGURE, manifest)
-    phases = [
-        render_templates(install_spec.get("templates", []), plugin_dir, full_vars),
-        fix_ownership(plugin_dir, manifest, full_vars),
-        start_phase,
-    ]
+    phases = [rendered, owned, start_phase]
     phases.extend(restart_phases(plugin_root, deferred, full_vars, operation_context))
     return plugin_id, phases

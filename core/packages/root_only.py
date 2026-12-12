@@ -47,9 +47,9 @@ def write_root_only(plugin_dir: Path, source: str, body: str) -> None:
         os.close(script_fd)
 
 
-def seal_boot_script(plugin_dir: Path, source: str) -> None:
-    """Give an existing boot script, and the folders above it, back to root. A script that is not
-    there yet is left to the install that writes it."""
+def seal_root_only(plugin_dir: Path, source: str) -> None:
+    """Give an existing file, a boot script or a daemon record, and the folders above it, back to
+    root. A file that is not there yet is left to whatever writes it."""
     *folders, script = _plain_parts(source)
     try:
         folder_fd = _sealed_folder(plugin_dir, folders, create=False)
