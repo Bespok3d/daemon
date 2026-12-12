@@ -52,18 +52,21 @@ for tree in api core protocol; do
       done
 done
 
-# The patch engine comes from the pinned bespok3d-contract distribution installed in the gate's .venv.
-# It ships at lib_bespok3d/python beside the daemon's own modules: the on-printer path that
-# core/shared_library.py puts on sys.path, unchanged so already-enrolled printers keep importing it.
+# The shared packages (the patch engine, the contract) come from the pinned bespok3d-contract
+# distribution installed in the gate's .venv. They ship at lib_bespok3d/python beside the daemon's own
+# modules: the on-printer path that core/shared_library.py puts on sys.path, unchanged so
+# already-enrolled printers keep importing them.
 venv_python="$REPO_DIR/.venv/bin/python"
 [ -x "$venv_python" ] || { echo "ERROR: no .venv; run scripts/check.sh first." >&2; exit 1; }
-engine_source=$("$venv_python" -I -c 'import pathlib, bespok3d_patch; print(pathlib.Path(bespok3d_patch.__file__).parent)')
-engine_target="$files_root/lib_bespok3d/python/bespok3d_patch"
-( cd "$engine_source" && find . -type f -name '*.py' ! -path '*/__pycache__/*' ) \
-  | while read -r rel; do
-      mkdir -p "$engine_target/$(dirname "$rel")"
-      cp -p "$engine_source/$rel" "$engine_target/$rel"
-    done
+for shared_package in bespok3d_patch bespok3d_contract; do
+  package_source=$("$venv_python" -I -c "import importlib, pathlib; print(pathlib.Path(importlib.import_module('$shared_package').__file__).parent)")
+  package_target="$files_root/lib_bespok3d/python/$shared_package"
+  ( cd "$package_source" && find . -type f -name '*.py' ! -path '*/__pycache__/*' ) \
+    | while read -r rel; do
+        mkdir -p "$package_target/$(dirname "$rel")"
+        cp -p "$package_source/$rel" "$package_target/$rel"
+      done
+done
 
 # Ship only the user-facing docs to the printer; the contributor docs (architecture, engineering-rules)
 # stay in doc/ and are not staged.

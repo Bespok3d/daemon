@@ -6,10 +6,10 @@ The bug: the charset check refused every blank value, so a plugin whose optional
 "" (Spoolman's location) could not be installed at all. A blank required value stays the
 missing-setting refusal, and an unsafe non-blank value stays the unusable-characters refusal.
 """
-import json
 from pathlib import Path
 
 import pytest
+from bespok3d_contract import missing_setting_batch_reason
 
 from core import packages
 from tests.package_fixtures import package_bytes
@@ -54,11 +54,6 @@ def _update_with_settings(tmp_path: Path, settings: dict[str, str]) -> dict:
     return packages.update_batch({}, [_spoolman_package(tmp_path)], {"spoolman": settings})[0]
 
 
-def _missing_setting_reason(row: dict) -> tuple[str, list[str]]:
-    code, names = row["reason"].split(": ", 1)
-    return code, json.loads(names)
-
-
 def test_a_blank_optional_setting_installs(tmp_path: Path, installed_root: Path) -> None:
     result = _install_with_settings(
         tmp_path, {"SPOOLMAN_SERVER": REACHABLE_SERVER, "SPOOLMAN_LOCATION": ""},
@@ -83,12 +78,11 @@ def test_a_blank_required_setting_is_refused_as_missing(
 def test_a_missing_setting_row_carries_the_code_the_app_reads(
     tmp_path: Path, installed_root: Path,
 ) -> None:
-    """The row says it in the code the 409 of a single install carries, never in English words, so
-    the app can ask for the setting by name."""
+    """The row says it in the reason the shared contract spells, never in English words, so the app
+    can ask for the setting by name."""
     result = _install_with_settings(tmp_path, {"SPOOLMAN_SERVER": "", "SPOOLMAN_LOCATION": ""})
 
-    assert packages.MISSING_SETTING_CODE == "missing_setting"
-    assert _missing_setting_reason(result) == ("missing_setting", ["SPOOLMAN_SERVER"])
+    assert result["reason"] == missing_setting_batch_reason(["SPOOLMAN_SERVER"])
 
 
 def test_a_missing_setting_row_of_an_update_carries_the_same_code(
@@ -97,7 +91,7 @@ def test_a_missing_setting_row_of_an_update_carries_the_same_code(
     result = _update_with_settings(tmp_path, {"SPOOLMAN_SERVER": "", "SPOOLMAN_LOCATION": ""})
 
     assert result["ok"] is False
-    assert _missing_setting_reason(result) == ("missing_setting", ["SPOOLMAN_SERVER"])
+    assert result["reason"] == missing_setting_batch_reason(["SPOOLMAN_SERVER"])
 
 
 def test_an_unsafe_setting_is_still_refused_for_its_characters(

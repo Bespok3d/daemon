@@ -24,7 +24,6 @@ from .deactivator import run_deactivate
 from .dependencies import provided_services  # noqa: F401  re-export for api.routes
 from .dependency_order import topo_sort  # noqa: F401  re-export for api.routes
 from .errors import (
-    MISSING_SETTING_CODE,  # noqa: F401  re-export for api.routes
     BlockedActionError,  # noqa: F401  re-export for api.routes
     ConflictError,  # noqa: F401  re-export for api.routes
     DependentsError,  # noqa: F401  re-export for api.routes

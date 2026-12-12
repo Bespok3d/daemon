@@ -59,11 +59,6 @@ class NeedsFullRecoverError(Exception):
     plugin's links, a failed re-apply) or found nothing at all. The caller runs the full recover."""
 
 
-# The code a refusal for a setting with no value carries, so the app reads it rather than an English
-# sentence (ADR-0037): the 409 of a single install or reconfigure, and the reason of a batch row.
-MISSING_SETTING_CODE = "missing_setting"
-
-
 class MissingSettingError(Exception):
     """A plugin op was refused because a setting the manifest marks required arrived with no value
     and the manifest declares no default for it. Nothing is placed on the printer: a template

@@ -43,12 +43,6 @@ warn_unused_ignores = true
 # that can never fire. Surfaces "we orphaned a core path" early instead of in production.
 warn_unreachable = true
 
-[[tool.mypy.overrides]]
-# bespok3d-contract ships fully annotated code but no py.typed marker yet, so mypy would skip it and
-# type every bespok3d_patch name as Any. Following the import keeps those calls checked.
-module = ["bespok3d_patch", "bespok3d_patch.*"]
-follow_untyped_imports = true
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"

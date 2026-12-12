@@ -5,10 +5,10 @@ turn. A row has to end up saying what installing that plugin on its own would ha
 includes the last word the single restart at the end of the batch has on it.
 """
 
-import json
+from bespok3d_contract import missing_setting_batch_reason
 
 from .batch_progress import BatchProgress
-from .errors import MISSING_SETTING_CODE, MissingSettingError
+from .errors import MissingSettingError
 
 
 def install_error(failure: Exception) -> str:
@@ -17,10 +17,10 @@ def install_error(failure: Exception) -> str:
 
 def refusal_reason(refusal: Exception) -> str:
     """The reason of a row whose package was refused before anything was applied. One refused for a
-    setting with no value carries the code a single install's 409 carries, then the setting names
-    as JSON (a name holding a comma still reads back whole), so the app asks for those values."""
+    setting with no value carries the reason the shared contract spells, the one the app reads back
+    to ask for those values."""
     if isinstance(refusal, MissingSettingError):
-        return f"{MISSING_SETTING_CODE}: {json.dumps(refusal.missing)}"
+        return missing_setting_batch_reason(refusal.missing)
     return install_error(refusal)
 
 
