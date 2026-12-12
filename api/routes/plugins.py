@@ -52,7 +52,9 @@ async def reconfigure_plugin(plugin_id: str, supplied_vars: dict[str, object]) -
     summary="Read one plugin's persisted install-time user variables",
     description=(
         "Returns the user variables the plugin was installed or last reconfigured with, as "
-        "persisted next to the plugin on the printer. Empty for a plugin that took none."
+        "persisted next to the plugin on the printer. Empty for a plugin that took none. Also "
+        "lists the setting names the installed version declares, null if its manifest is "
+        "unreadable."
     ),
 )
 async def plugin_config(plugin_id: str) -> PluginConfigResponse:
@@ -62,7 +64,10 @@ async def plugin_config(plugin_id: str) -> PluginConfigResponse:
         raise HTTPException(status_code=409, detail=refusal_detail(exc)) from exc
     if not plugin_dir.is_dir():
         raise HTTPException(status_code=404, detail=plugin_id)
-    return PluginConfigResponse(vars=packages.load_user_vars(plugin_dir))
+    manifest = packages.readable_manifest(plugin_dir)
+    declared = None if manifest is None else packages.declared_setting_names(manifest)
+    user_vars = packages.load_user_vars(plugin_dir)
+    return PluginConfigResponse(vars=user_vars, declared_settings=declared)
 
 
 @router.delete(

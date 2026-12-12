@@ -85,6 +85,13 @@ def declared_variables(manifest: dict) -> list[dict]:
     return cast(list[dict], manifest.get("requires", {}).get("variables", []))
 
 
+def declared_setting_names(manifest: dict) -> list[str]:
+    """Every setting name this version of the plugin knows: its config fields and its variables."""
+    field_keys = {field["key"] for field in _user_setting_fields(manifest) if "key" in field}
+    variable_names = {spec["name"] for spec in declared_variables(manifest) if "name" in spec}
+    return sorted(field_keys | variable_names)
+
+
 def _user_setting_fields(manifest: dict) -> list[dict]:
     return cast(list[dict], manifest.get("config") or [])
 

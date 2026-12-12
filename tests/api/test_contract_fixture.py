@@ -134,7 +134,10 @@ def _sample_fixture() -> dict[str, Any]:
         "printer_uuid": "11111111-2222-3333-4444-555555555555",
     })
     plugin_config = PluginConfigResponse.model_validate(
-        {"vars": {"SPOOLMAN_SERVER": "http://spoolman.example:7912"}}
+        {
+            "vars": {"SPOOLMAN_SERVER": "http://spoolman.example:7912"},
+            "declared_settings": ["SPOOLMAN_SERVER"],
+        }
     )
     file_hashes = FileHashesResponse(
         files={"files/spoolman.cfg": "ab" * 32, "files/gone.cfg": None},

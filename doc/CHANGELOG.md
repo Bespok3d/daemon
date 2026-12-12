@@ -7,6 +7,10 @@ always running as root. The printer's adapter decides which real user that is. I
 run the service as asked, the install is refused before anything is written, and the message says an
 adapter update may add it. A service that says nothing still runs as root, as before.
 
+When the app asks for a plugin's saved settings, the printer now also says which settings the
+installed version of that plugin knows. The app uses it to ask only for settings that are really new
+in an update.
+
 The check that the daemon still answers in the shape the app expects now reads the one shared
 sample from the published contract package, instead of a copy kept in this repo and another in the
 app.
