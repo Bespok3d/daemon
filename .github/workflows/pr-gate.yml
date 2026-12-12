@@ -4,7 +4,8 @@ name: pr-gate
 
 # Every pull request runs the daemon's own check suite: ruff, strict mypy and pytest on Python 3.11,
 # plus the shared em-dash, workflow-pinning and release-trigger guards. Those guards ship in the npm
-# package @bespok3d/tooling, pinned in package.json, so the job installs it with `npm ci`.
+# package @bespok3d/tooling and pytest reads the contract sample from @bespok3d/contract, both pinned
+# in package.json, so the job installs them with `npm ci`.
 #
 # This is a check-only run: it never builds, packs, signs or publishes, and it holds no secret. It is
 # deliberately NOT named pr-build.yml: that name is reserved for a b3-builder preview build, which the
@@ -26,7 +27,7 @@ jobs:
         with:
           node-version: '26'
 
-      - name: Install the shared gate tooling
+      - name: Install the shared gate tooling and contract sample
         run: npm ci
 
       - uses: actions/setup-python@v7

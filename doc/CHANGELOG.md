@@ -2,6 +2,10 @@
 
 ## 0.16.0
 
+The check that the daemon still answers in the shape the app expects now reads the one shared
+sample from the published contract package, instead of a copy kept in this repo and another in the
+app.
+
 The daemon's README and contributing guide now link to the Bespok3d Discord, where Botspok3d
 answers questions about the docs.
 

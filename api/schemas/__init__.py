@@ -3,8 +3,8 @@
 """The app<->daemon JSON response contract, split by concern. Importers keep their
 `from api.schemas import X`; each model lives in the sibling file for its concern (health, packages,
 capabilities, lifecycle, access, selfcheck, reach, plugin_files, active_watch). The wire shapes the
-app parses raw are pinned by the golden fixture (tests/api/test_contract_fixture.py +
-contract_fixture.json) against contract.ts.
+app parses raw are pinned by the golden fixture shipped in the npm package @bespok3d/contract
+(tests/api/test_contract_fixture.py) against that package's wire types.
 """
 from .access import (
     AccessActionResponse,

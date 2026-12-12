@@ -43,7 +43,8 @@ your system Python.
 ### 2. Clone and install the gate tooling
 
 The shared gate helpers, the workspace detectors and the list of Python lint and test tools ship as the
-npm package `@bespok3d/tooling`, pinned in `package.json`; the shared Python packages come from
+npm package `@bespok3d/tooling`, and the app<->daemon contract sample the tests check against ships
+as `@bespok3d/contract`, both pinned in `package.json`; the shared Python packages come from
 `bespok3d-contract` on PyPI, pinned in `requirements.txt`. Changes are made on `dev`, so clone that
 branch:
 
@@ -53,7 +54,8 @@ cd daemon
 npm ci
 ```
 
-Seeing `The shared gate helpers (@bespok3d/tooling) are not installed`? Run `npm ci` once from the
+Seeing `The shared gate helpers (@bespok3d/tooling) or the contract sample (@bespok3d/contract) are
+missing or out of date`? Run `npm ci` once from the
 repo root.
 
 ### 3. Branch off `dev`

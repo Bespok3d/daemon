@@ -2,21 +2,23 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Golden-fixture pin for the app<->daemon JSON contract.
 
-The committed `contract_fixture.json` is a representative sample of every response whose shape the
-app parses raw off the wire, and of the events the batch producer puts on the live install-progress
-feed. This test keeps that file honest to the Pydantic models and to that producer: it rebuilds the
-sample from them and asserts the committed JSON matches it. A field renamed or retyped in
+The fixture is a representative sample of every response whose shape the app parses raw off the
+wire, and of the events the batch producer puts on the live install-progress feed. It lives once, in
+the npm package `@bespok3d/contract` (pinned in package.json, installed by `npm ci`), which the app
+reads too. This test keeps it honest to the Pydantic models and to that producer: it rebuilds the
+sample from them and asserts the shipped JSON matches it. A field renamed or retyped in
 `api/schemas/` or in the producer changes the rebuilt dump, so this test fails until the fixture is
-regenerated and the diff is reviewed.
+regenerated in lib_bespok3d, released, and the pin here moves to that release.
 
-The app side holds a copy of this same fixture (under daemon-client/) and type-checks the responses
-against `daemon-client/contract.ts`; its feed test reads the install-progress sample through the
-app's own parser. A field renamed on the app side fails THERE. The two halves meet at this JSON.
-The live over-the-wire backstop is the Docker in-vitro lifecycle suite; this pin is the fast,
-no-Docker static complement.
+The contract package type-checks the same JSON against its wire types, and the app's feed test reads
+the install-progress sample through the app's own parser. The live over-the-wire backstop is the
+Docker in-vitro lifecycle suite; this pin is the fast, no-Docker static complement.
 
-Regenerate after an intentional schema change: `UPDATE_CONTRACT_FIXTURE=1 .venv/bin/pytest \
-tests/api/test_contract_fixture.py`, then copy the file to the app-side daemon-client/ fixture.
+Regenerate after an intentional schema change by pointing CONTRACT_FIXTURE_OUT at the fixture inside
+a lib_bespok3d checkout (an absolute path, or relative to where pytest runs):
+`CONTRACT_FIXTURE_OUT=<lib_bespok3d>/ts/fixtures/daemon-contract.json .venv/bin/pytest \
+tests/api/test_contract_fixture.py`. The test still compares against the installed package, so it
+stays red until the new contract release is pinned here.
 """
 import json
 import os
@@ -38,7 +40,10 @@ from core.packages.batch_progress import BatchProgress
 from core.packages.left_out import skipped_result
 from core.results import SERVICES_PLUGIN_ID
 
-FIXTURE_PATH = Path(__file__).parent / "contract_fixture.json"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FIXTURE_PATH = (
+    REPO_ROOT / "node_modules" / "@bespok3d" / "contract" / "fixtures" / "daemon-contract.json"
+)
 
 
 def _sample_phases() -> list[dict[str, Any]]:
@@ -150,7 +155,8 @@ def _sample_fixture() -> dict[str, Any]:
 
 def test_contract_fixture_matches_models() -> None:
     expected = _sample_fixture()
-    if os.environ.get("UPDATE_CONTRACT_FIXTURE"):
-        FIXTURE_PATH.write_text(json.dumps(expected, indent=2) + "\n")
-    committed = json.loads(FIXTURE_PATH.read_text())
-    assert committed == expected
+    regenerate_into = os.environ.get("CONTRACT_FIXTURE_OUT")
+    if regenerate_into:
+        Path(regenerate_into).write_text(json.dumps(expected, indent=2) + "\n")
+    shipped = json.loads(FIXTURE_PATH.read_text())
+    assert shipped == expected

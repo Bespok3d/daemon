@@ -21,12 +21,15 @@ VENV="$REPO_DIR/.venv"
 
 # The detectors that enforce a workspace-wide rule live in one place and are invoked by every repo's
 # gate: the npm package @bespok3d/tooling, an exact-pinned devDependency in package.json. This is the
-# only line that knows where they are. `|| true` because a missing install must reach the message below
-# instead of ending the script silently under `set -e`.
-B3D_TOOLING="${B3D_TOOLING:-$(cd "$REPO_DIR" && npx --no-install b3d-tooling-path 2> /dev/null || true)}"
-if [ ! -f "$B3D_TOOLING/gate-lib.sh" ] || [ ! -f "$B3D_TOOLING/python-tools.txt" ]; then
-    echo "The shared gate helpers (@bespok3d/tooling) are not installed, or are older than the checks" >&2
-    echo "this gate runs. Run this once from the repo root, then try again:" >&2
+# only line that knows where they are. `|| true` because a missing or stale install must reach the
+# message below instead of ending the script silently under `set -e`. The contract test reads its
+# sample from the npm package @bespok3d/contract, so a missing sample gets the same message.
+B3D_TOOLING="${B3D_TOOLING:-$(cd "$REPO_DIR" && npx --no-install b3d-tooling-path || true)}"
+CONTRACT_SAMPLE="$REPO_DIR/node_modules/@bespok3d/contract/fixtures/daemon-contract.json"
+if [ ! -f "$B3D_TOOLING/gate-lib.sh" ] || [ ! -f "$B3D_TOOLING/python-tools.txt" ] \
+    || [ ! -f "$CONTRACT_SAMPLE" ]; then
+    echo "The shared gate helpers (@bespok3d/tooling) or the contract sample (@bespok3d/contract) are" >&2
+    echo "missing or out of date. Run this once from the repo root, then try again:" >&2
     echo "  npm ci" >&2
     echo "See CONTRIBUTING.md for the full environment setup." >&2
     exit 1
