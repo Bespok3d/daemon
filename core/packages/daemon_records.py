@@ -3,7 +3,8 @@
 """The daemon's own records in a plugin folder are root's, whoever owns the rest of it.
 
 Root acts on what they say: it runs the start commands of the stored manifest, writes the stock
-copies back over the printer's own files, and puts back the links the wiring record names. A
+copies back over the printer's own files, and puts back the links the wiring record names. At
+recovery it switches back on a plugin whose switch-off marker says the safety net took it off. A
 runtime user who could change one could have root run or write what it likes. The plugin folder
 itself is root's too, so no record can be renamed away and replaced.
 """
@@ -15,10 +16,14 @@ from .baseline import STOCK_COPIES_DIR
 from .owned_tree import chown_tree, root_owner
 from .root_only import seal_root_only
 from .signatures import SIGNATURE_MEMBER
+from .switched_off_marker import DEACTIVATED_MARKER, RECOVERY_FAILURE_MARKER
 from .user_vars import USER_VARS_FILE
 from .wiring_record import LINK_BACKUPS_DIR, WIRING_RECORD
 
-RECORD_FILES = ("manifest.json", SIGNATURE_MEMBER, USER_VARS_FILE, WIRING_RECORD)
+RECORD_FILES = (
+    "manifest.json", SIGNATURE_MEMBER, USER_VARS_FILE, WIRING_RECORD,
+    DEACTIVATED_MARKER, RECOVERY_FAILURE_MARKER,
+)
 RECORD_FOLDERS = (STOCK_COPIES_DIR, LINK_BACKUPS_DIR)
 
 

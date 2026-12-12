@@ -158,21 +158,28 @@ Install, update, batch update, reconfigure, file restore and recovery after OTA 
   (`core/packages/root_only.py`). Root runs those scripts at every boot, so the runtime user must not
   be able to change one, nor rename it away from a folder it owns.
 - the daemon's own records (`manifest.json`, its signature, the saved settings, the wiring record,
-  the stock copies and link backups) and the plugin folder itself stay root's
+  the stock copies and link backups, and the switch-off markers `deactivated.json` and
+  `recovery_failure.json`) and the plugin folder itself stay root's
   (`core/packages/daemon_records.py`). Root runs the stored manifest's start commands on reconfigure
-  and recovery, and writes the stock copies back over the printer's files, so the runtime user must
-  not change or rename any of them.
+  and recovery, writes the stock copies back over the printer's files, and switches back on at
+  recovery a plugin whose marker says the safety net took it off, so the runtime user must not
+  change or rename any of them.
 - a plugin root runs anything from (a service with no `runas` or `root`, a kernel module, an older
   `start` command, a top-level `stop` command, a link into an init.d folder or into a system folder
-  such as /etc or /usr, a `system-bin` placement in any variant: `core/packages/root_runs.py`) stays
-  root's whole, data folders included, and is taken
+  such as /etc or /usr, a `system-bin`, `kernel-module` or `web-location` placement in any variant,
+  since root runs or reads those: `core/packages/root_runs.py`) stays root's whole, and is taken
   back from the runtime user if an older daemon gave it away. A file the runtime user could change
   there would let it run code as root. Mode 755 keeps every file readable, so Klipper still reads
-  the configs such a plugin places. A plugin that mixes a root part with a part running as another
-  user therefore keeps that part's data root's too: such parts ship as separate plugins. A link
+  the configs such a plugin places. Its data folders are root's too, except a folder that only a
+  service running as another user names on its command line: that folder goes to that service's
+  own user (`core/packages/data_folders.py`), so the service can write its data and nothing root
+  runs reads it. A folder a root service also names stays root's. A link
   target is judged where it lands, with the printer's layout and the plugin's settings filled in and
   `..` resolved; a target that still names no absolute folder, or a folder above a system folder,
-  counts as root's. Every link the printer recorded wiring for the plugin (`wiring.json`) is judged
+  counts as root's, and so does a target in a Bespok3d folder root runs or reads (`etc`, `bin`,
+  `sbin`, `lib`, the Python environments, the daemon's code in `var/lib/daemon`). A data folder
+  named `daemon` is refused, since it is the daemon's own code. If the jinni cannot name the
+  printer's variant, the plugin folder is still taken back for root first. Every link the printer recorded wiring for the plugin (`wiring.json`) is judged
   too, its own boot script registrations aside, so a link an earlier setting aimed at a system
   folder still counts after a reconfigure. Saved settings that cannot be read keep the plugin root's
   and fail the step.
@@ -180,14 +187,23 @@ Install, update, batch update, reconfigure, file restore and recovery after OTA 
 Reconfigure puts the owners right before it runs the start commands. Every daemon start also runs
 the ownership step over every installed plugin (`core/packages/ownership_mend.py`), so a plugin an
 older daemon left open is closed at once, not at its next update. A failure there is logged and the
-daemon serves on.
+daemon serves on. Before any of that, the printer's start script (`S99bespok3d`, also run as
+`S99bespok3d heal` after an OTA recovery) hands the Bespok3d folders root reads or writes back to
+root, `run/` and `var/log` included at mode 755, then drops any link found in either. Every
+pidfile is removed and then created as a new file that is never a link, so root never writes one
+through a link left at its name; the jinni's pidfile is also read without following a link or
+waiting on a pipe (`core/jinni_client/pidfile.py`).
 
 The walk never follows a link and refuses a folder swapped for one. A boot script is written as a
 new file, never over an existing one, the same way through the older-jinni fallback
-(`core/jinni_client/services_sysv.py`).
+(`core/jinni_client/services_sysv.py`). A template is rendered the same way
+(`core/packages/templates.py`): it is read only as the plugin's own plain file, and its output is
+written as a new file through folders opened without following a link, so a link the runtime user
+plants in its own tree can make root neither read nor write a file outside the plugin.
 
 Guarded by `tests/core/packages/test_plugin_ownership.py`, `tests/core/packages/test_root_only.py`,
-`tests/core/packages/test_root_runs.py` and `tests/api/test_lifespan.py`.
+`tests/core/packages/test_root_runs.py`, `tests/core/packages/test_service_data_folders.py`,
+`tests/core/packages/test_packages_templates.py` and `tests/api/test_lifespan.py`.
 
 ## A plugin whose manifest cannot be read
 

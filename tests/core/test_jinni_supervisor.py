@@ -7,6 +7,7 @@ recycling an orphan left by a dead daemon (kill-before-respawn), and giving up a
 attempts rather than looping forever. The real-subprocess end-to-end lives in
 tests/integration/test_jinni_supervisor.py.
 """
+import os
 import signal
 import sys
 from pathlib import Path
@@ -45,6 +46,53 @@ def test_pidfile_round_trips(socket_path: str) -> None:
     supervisor._write_pidfile(socket_path, 4242)
     assert supervisor._read_pidfile(socket_path) == 4242
     supervisor._clear_runtime_files(socket_path)
+    assert supervisor._read_pidfile(socket_path) is None
+
+
+def test_the_pidfile_write_never_follows_a_link_planted_at_its_name(
+    socket_path: str, tmp_path: Path,
+) -> None:
+    system_file = tmp_path / "shadow"
+    system_file.write_text("root:x:0:0\n")
+    pidfile = Path(socket_path).with_name("jinni.pid")
+    pidfile.symlink_to(system_file)
+
+    supervisor._write_pidfile(socket_path, 4242)
+
+    assert system_file.read_text() == "root:x:0:0\n"
+    assert not pidfile.is_symlink()
+    assert supervisor._read_pidfile(socket_path) == 4242
+
+
+def test_the_pidfile_write_refuses_a_link_planted_after_the_old_file_went(
+    socket_path: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    system_file = tmp_path / "shadow"
+    system_file.write_text("root:x:0:0\n")
+    removing = Path.unlink
+
+    def remove_then_plant_a_link(pidfile: Path, missing_ok: bool = False) -> None:
+        removing(pidfile, missing_ok=missing_ok)
+        pidfile.symlink_to(system_file)
+
+    monkeypatch.setattr(Path, "unlink", remove_then_plant_a_link)
+
+    with pytest.raises(FileExistsError):
+        supervisor._write_pidfile(socket_path, 4242)
+    assert system_file.read_text() == "root:x:0:0\n"
+
+
+def test_a_pidfile_that_is_a_link_reads_as_none(socket_path: str, tmp_path: Path) -> None:
+    planted_pid = tmp_path / "planted"
+    planted_pid.write_text("1")
+    Path(socket_path).with_name("jinni.pid").symlink_to(planted_pid)
+
+    assert supervisor._read_pidfile(socket_path) is None
+
+
+def test_a_pidfile_that_is_a_pipe_reads_as_none_without_waiting(socket_path: str) -> None:
+    os.mkfifo(Path(socket_path).with_name("jinni.pid"))
+
     assert supervisor._read_pidfile(socket_path) is None
 
 

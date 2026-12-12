@@ -45,6 +45,12 @@ def service_control(name: str, tier: str, action: str) -> str:
     return cast(str, answer)
 
 
+def service_user(service: dict) -> str:
+    """The real user the printer runs a plugin service as. Only a jinni that advertises the
+    service's runas class installs it, and every such jinni answers this verb."""
+    return cast(str, route("service_user", [service]))
+
+
 def _answered(verb: str, args: list[str], sysv_answer: Callable[..., Any]) -> Any:
     """The jinni's answer, or the SysV one when the jinni predates the services verbs."""
     try:

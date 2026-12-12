@@ -38,6 +38,9 @@ class ServiceJinni(FakeKlipperJinni):
     def capability_flags(self) -> set[str]:
         return {"managed-service", runas_flag(KLIPPER_CLASS)}
 
+    def service_user(self, service: dict) -> str:
+        return RUNTIME_USER if service.get("runas") == KLIPPER_CLASS else "root"
+
     def render_service_script(self, service: dict, paths: dict[str, str]) -> str:
         return SCRIPT_BODY
 

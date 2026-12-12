@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 
 from core import packages
-from core.packages import ownership, reconfigurer
+from core.packages import data_folders, ownership, reconfigurer
 from core.packages.daemon_records import RECORD_FILES
 from core.packages.manifest import readable_manifest
 from core.packages.ownership import fix_ownership
@@ -200,6 +200,24 @@ def test_the_startup_mend_puts_right_a_plugin_an_older_daemon_left_open(
     _assert_records_root_only(printer)
 
 
+def test_the_switch_off_markers_stay_root_s_so_the_runtime_user_cannot_have_recovery_put_back(
+    printer: Printer, tmp_path: Path,
+) -> None:
+    """A runtime user who could rewrite why a plugin was switched off could make the next recovery
+    switch back on a plugin the person switched off."""
+    install_version(printer, tmp_path, worker_manifest("0.1.0", ["a.cfg"], runas=KLIPPER_CLASS))
+    markers = [printer.plugin_dir / name for name in ("deactivated.json", "recovery_failure.json")]
+    for marker in markers:
+        marker.write_text('{"reason": "switched off by the user"}')
+    printer.given_to_runtime_user.clear()
+    printer.sealed_for_root.clear()
+
+    mend_installed_ownership(printer.plugin_root, printer.vars)
+
+    assert not set(printer.given_to_runtime_user) & {marker.name for marker in markers}
+    assert all(marker.stat().st_ino in printer.sealed_for_root for marker in markers)
+
+
 def test_the_startup_mend_leaves_a_plugin_whose_manifest_cannot_be_read(tmp_path: Path) -> None:
     torn = tmp_path / "torn"
     torn.mkdir()
@@ -242,7 +260,7 @@ def test_a_link_a_saved_setting_aims_at_a_system_folder_keeps_the_plugin_for_roo
     taken_back: list[Path] = []
     monkeypatch.setattr(ownership, "chown_tree",
                         lambda tree, _owner, _kept: taken_back.append(tree))
-    monkeypatch.setattr(ownership.jinni_client, "variant_facts", dict)
+    monkeypatch.setattr(data_folders.jinni_client, "variant_facts", dict)
 
     phase = fix_ownership(plugin_dir, {"install": {"symlinks": [link]}}, {"RUNTIME_USER": "lava"})
 
@@ -259,7 +277,7 @@ def test_unreadable_saved_settings_keep_the_plugin_for_root_and_say_so(
     taken_back: list[Path] = []
     monkeypatch.setattr(ownership, "chown_tree",
                         lambda tree, _owner, _kept: taken_back.append(tree))
-    monkeypatch.setattr(ownership.jinni_client, "variant_facts", dict)
+    monkeypatch.setattr(data_folders.jinni_client, "variant_facts", dict)
 
     phase = fix_ownership(plugin_dir, {"install": {}}, {"RUNTIME_USER": "lava"})
 

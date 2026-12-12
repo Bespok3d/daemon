@@ -43,6 +43,13 @@ scrub_log_tokens() {
   return 0
 }
 
+# Root writes the pidfile, and writing follows a link: one planted there would make root overwrite
+# whatever it points at. The name is removed first, so the write always makes a fresh file.
+write_pidfile() {
+  rm -f "$PID_FILE"
+  echo "$1" > "$PID_FILE"
+}
+
 rotate_log() {
   [ -f "$LOG_FILE" ] || return 0
   mv "$LOG_FILE" "$LOG_FILE.prev" 2>/dev/null
@@ -60,7 +67,7 @@ case "$1" in
     BESPOK3D_ADAPTER=snapmaker-u1 \
     nohup "$PYTHON" "$DAEMON_DIR/daemon.py" \
       >> "$LOG_FILE" 2>&1 &
-    echo $! > "$PID_FILE"
+    write_pidfile $!
     ;;
   stop)
     kill_if_our_daemon "$(cat "$PID_FILE" 2>/dev/null)"

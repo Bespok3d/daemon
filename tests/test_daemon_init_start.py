@@ -60,3 +60,16 @@ def test_every_start_keeps_only_the_previous_attempt_log_beside_the_new_one(tmp_
 
     assert (tmp_path / "daemon.log.prev").read_text() == "second attempt\n"
     assert sorted(entry.name for entry in tmp_path.iterdir()) == ["daemon.log.prev"]
+
+
+def test_the_pidfile_write_never_follows_a_link_planted_at_its_name(tmp_path: Path) -> None:
+    system_file = tmp_path / "shadow"
+    system_file.write_text("root:secret\n")
+    pidfile = tmp_path / "bespok3d-daemon.pid"
+    pidfile.symlink_to(system_file)
+
+    run_script_function('PID_FILE="$1"; write_pidfile 4242', str(pidfile))
+
+    assert system_file.read_text() == "root:secret\n"
+    assert not pidfile.is_symlink()
+    assert pidfile.read_text() == "4242\n"

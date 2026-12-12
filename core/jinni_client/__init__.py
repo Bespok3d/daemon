@@ -33,6 +33,7 @@ from .services import (
     service_deregister,
     service_register,
     service_status,
+    service_user,
 )
 from .supervisor import default_socket_path, start_jinni, stop_jinni
 from .transport import use_in_process, use_socket
@@ -60,7 +61,7 @@ from .verbs import (
 __all__ = [
     "default_socket_path", "start_jinni", "stop_jinni", "use_in_process", "use_socket",
     "placement_destination", "instrument_destination", "restart_command", "render_service_script",
-    "service_status", "service_register", "service_deregister", "service_control",
+    "service_status", "service_register", "service_deregister", "service_control", "service_user",
     "render_module_script", "device_node_present", "classify_module_load",
     "capability_flags", "variant_facts", "classify_commands", "paths",
     "capabilities_report",

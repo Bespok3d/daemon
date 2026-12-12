@@ -19,7 +19,7 @@ RUNTIME_GID = 4243
 
 def record_hand_overs(monkeypatch: pytest.MonkeyPatch, given_to_runtime_user: list[str],
                       taken_back_for_root: list[str]) -> None:
-    users = {RUNTIME_USER: types.SimpleNamespace(pw_uid=RUNTIME_UID)}
+    users = {RUNTIME_USER: types.SimpleNamespace(pw_uid=RUNTIME_UID, pw_gid=RUNTIME_GID)}
     groups = {RUNTIME_USER: types.SimpleNamespace(gr_gid=RUNTIME_GID)}
     monkeypatch.setattr("pwd.getpwnam", users.__getitem__)
     monkeypatch.setattr("grp.getgrnam", groups.__getitem__)

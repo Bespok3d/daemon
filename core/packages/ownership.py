@@ -7,6 +7,8 @@ scripts, and the folders above them inside the plugin, stay root's: the printer 
 every boot (`root_only.py`), and so do the daemon's own records and the plugin folder itself
 (`daemon_records.py`). A plugin root runs anything from (`root_runs.py`) stays root's whole,
 data folders included: a file the runtime user could change there would let it run code as root.
+The one exception is a data folder that belongs to one of the plugin's own non-root services: it
+goes whole to the user that service runs as (`data_folders.py`).
 Mode 755 keeps every file readable, so Klipper still reads a config such a plugin places. Run after
 install, update, recovery, reconfigure and restore, so each of them also mends what an older daemon
 left with the wrong owner.
@@ -18,19 +20,15 @@ import pwd
 import subprocess
 from pathlib import Path
 
-from .. import jinni_client
-from ..intent import DATA_DIR_TEMPLATE, normalize_install
 from ..results import item, phase
 from .daemon_records import daemon_record_paths, seal_daemon_records
+from .data_folders import give_service_folders, shared_data_folders
 from .init_scripts import boot_script_placements
-from .members import stays_inside_its_parent_dir
 from .owned_tree import chown_tree, root_owner
 from .root_only import boot_script_chain, seal_root_only
 from .root_runs import root_runs_installed_plugin
-from .user_vars import expand
 
 PLUGIN_MODE = "755"
-NOT_A_DATA_FOLDER_NAME = "not one plain folder name inside the data folder"
 
 
 def fix_ownership(plugin_dir: Path, manifest: dict, vars: dict[str, str]) -> dict:
@@ -48,12 +46,13 @@ def fix_ownership(plugin_dir: Path, manifest: dict, vars: dict[str, str]) -> dic
         plugin_dir, manifest, vars, registrations)
     items.extend(settings_items)
     if root_runs:
-        items.extend(_keep_for_root(plugin_dir, raw_install, vars))
+        items.extend(_keep_for_root(plugin_dir, manifest, vars))
     elif runtime_user:
         items.append(_seal_records(plugin_dir))
         kept_for_root = _root_only_paths(plugin_dir, boot_scripts) | daemon_record_paths(plugin_dir)
         items.append(_give_plugin(plugin_dir, runtime_user, kept_for_root))
-        items.extend(_give_data_folders(raw_install, vars, runtime_user))
+        items.extend(_give_data_folders(manifest, vars, runtime_user))
+    items.extend(give_service_folders(manifest, vars))
     items.append(_seal_boot_scripts(plugin_dir, boot_scripts))
     return phase("ownership", "Permissions", items)
 
@@ -82,22 +81,12 @@ def _give_plugin(plugin_dir: Path, runtime_user: str, kept_for_root: set[str]) -
     return item(label, ok=True)
 
 
-def _data_folders(raw_install: dict, vars: dict[str, str]) -> list[Path]:
-    """The data folders the install declares. A name that is not one plain folder name would aim
-    the chown at a folder outside the data folder, so it is refused rather than given away."""
-    names = normalize_install(raw_install, jinni_client.variant_facts())["data_names"]
-    escaping = [str(name) for name in names if not stays_inside_its_parent_dir(name)]
-    if escaping:
-        raise ValueError(f"{', '.join(escaping)}: {NOT_A_DATA_FOLDER_NAME}")
-    return [Path(expand(DATA_DIR_TEMPLATE.format(name=name), vars)) for name in names]
-
-
-def _give_data_folders(raw_install: dict, vars: dict[str, str], runtime_user: str) -> list[dict]:
+def _give_data_folders(manifest: dict, vars: dict[str, str], runtime_user: str) -> list[dict]:
     """Only the folder itself: what the plugin keeps in it is already its own. A folder an older
     daemon created as root is mended here too."""
     label = f"data folders to {runtime_user}"
     try:
-        data_folders = _data_folders(raw_install, vars)
+        data_folders = shared_data_folders(manifest, vars)
         if not data_folders:
             return []
         uid, gid = _user_and_group(runtime_user)
@@ -108,14 +97,16 @@ def _give_data_folders(raw_install: dict, vars: dict[str, str], runtime_user: st
     return [item(label, ok=True)]
 
 
-def _keep_for_root(plugin_dir: Path, raw_install: dict, vars: dict[str, str]) -> list[dict]:
+def _keep_for_root(plugin_dir: Path, manifest: dict, vars: dict[str, str]) -> list[dict]:
+    """The plugin folder first, so a data folder the jinni cannot name leaves it root's still."""
     label = f"{plugin_dir.name} kept for root"
     try:
-        data_folders = [data_folder for data_folder in _data_folders(raw_install, vars)
+        chown_tree(plugin_dir, root_owner(), set())
+        data_folders = [data_folder for data_folder in shared_data_folders(manifest, vars)
                         if data_folder.is_dir()]
-        for tree in [plugin_dir, *data_folders]:
-            chown_tree(tree, root_owner(), set())
-    except (KeyError, OSError, ValueError) as refused:
+        for data_folder in data_folders:
+            chown_tree(data_folder, root_owner(), set())
+    except Exception as refused:  # noqa: BLE001 - the jinni names the variant; a refusal is reported
         return [item(label, ok=False, output=str(refused))]
     return [item(label, ok=True)]
 

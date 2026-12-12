@@ -21,6 +21,18 @@ A plugin must now ask permission for every kind of file it adds or changes, a se
 restart it needs. A plugin that does more than it asks for is refused before anything is written. A
 plugin already on the printer is never switched off by this after a firmware update.
 
+Bespok3d's own folders on the printer now belong to root. Printers set up before were giving them
+to the Klipper user, so anything running as that user could have made root write a file anywhere or
+run a changed script. The printer fixes this by itself at every start and after a firmware update.
+
+A plugin that runs a part as root and another part as the Klipper user now gives that second part's
+data folders to the Klipper user, so it can save its data again. A plugin that places a web server
+setting or a kernel module now stays root's, like one with a root service, because root reads those
+files. The records that say a plugin was switched off are now root's, so nothing else can make the
+printer switch a plugin back on. A plugin's config template can no longer make root read or write a
+file outside the plugin. A file planted where the daemon keeps its helper's process number can no
+longer stop the daemon from starting.
+
 When the printer refuses a plugin because of where it would put its files, the app now shows the
 reason in plain words, like any other refusal, instead of a general error.
 

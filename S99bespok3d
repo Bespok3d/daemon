@@ -2,10 +2,65 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-BESPOK3D=/userdata/bespok3d
+BESPOK3D=${BESPOK3D:-/userdata/bespok3d}
 INIT_D=$BESPOK3D/etc/init.d
 AUTOSTART=$INIT_D/autostart
 RUN=$BESPOK3D/run
+
+# Root runs every boot script and writes the pidfiles, so nothing root reads or writes may belong to
+# another user: whoever owned run/ could point a pidfile at a system file, and whoever owned etc/
+# could swap a script root runs. Printers enrolled before this rule had the whole tree handed to the
+# Klipper user, so every start hands it back to root. Each plugin's folder and data are the daemon's
+# to sort per plugin, and var/logs stays with the Klipper user, whose extras write there.
+ROOT_FOLDERS=". home root run usr usr/local usr/local/plugins var var/lib var/log"
+ROOT_TREES="bin sbin etc venv venv-plugins ui-modules auth var/db var/lib/daemon var/active-watch run"
+SERVER_KEY=etc/daemon/server.key
+
+# A link anywhere on the way would carry root's change out of the tree.
+no_link_on_the_way() {
+    local path="$BESPOK3D/$1"
+    while [ "$path" != "$BESPOK3D" ] && [ "$path" != "$BESPOK3D/." ]; do
+        [ -L "$path" ] && return 1
+        path=$(dirname "$path")
+    done
+    [ ! -L "$BESPOK3D" ]
+}
+
+give_to_root() {
+    local folder="$1" recursive="$2"
+    [ -e "$BESPOK3D/$folder" ] || return 0
+    no_link_on_the_way "$folder" || return 0
+    chown -h $recursive 0:0 "$BESPOK3D/$folder"
+}
+
+drop_links_in() {
+    local folder="$1"
+    no_link_on_the_way "$folder" || return 0
+    for entry in "$BESPOK3D/$folder"/* "$BESPOK3D/$folder"/.[!.]*; do
+        [ -L "$entry" ] && rm -f "$entry"
+    done
+    return 0
+}
+
+keep_private() {
+    local path="$1" mode="$2"
+    [ -e "$BESPOK3D/$path" ] || return 0
+    no_link_on_the_way "$path" || return 0
+    chmod "$mode" "$BESPOK3D/$path"
+}
+
+heal() {
+    [ -d "$BESPOK3D" ] || return 0
+    for folder in $ROOT_FOLDERS; do give_to_root "$folder"; done
+    for tree in $ROOT_TREES; do give_to_root "$tree" -R; done
+    keep_private run 755
+    keep_private var/log 755
+    keep_private auth 700
+    keep_private "$SERVER_KEY" 600
+    # Only once the folders are root's can no new link be planted behind the sweep.
+    drop_links_in run
+    drop_links_in var/log
+}
 
 clean_stale_pids() {
     for pidfile in "$RUN"/*.pid; do
@@ -48,6 +103,7 @@ stop_lmd() {
 }
 
 do_start() {
+    heal
     clean_stale_pids
     run_scripts "$AUTOSTART" start 0
     ensure_lmd_running
@@ -59,6 +115,7 @@ do_stop() {
 }
 
 do_startall() {
+    heal
     clean_stale_pids
     run_scripts "$INIT_D" start 0
     ensure_lmd_running
@@ -90,8 +147,9 @@ case "$1" in
     restart)    do_stop; sleep 1; do_start ;;
     restartall) do_stopall; sleep 1; do_startall ;;
     status)     do_status ;;
+    heal)       heal ;;
     *)
-        echo "Usage: $0 {start|stop|startall|stopall|restart|restartall|status}"
+        echo "Usage: $0 {start|stop|startall|stopall|restart|restartall|status|heal}"
         exit 1
         ;;
 esac

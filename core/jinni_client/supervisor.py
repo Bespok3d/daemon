@@ -19,7 +19,7 @@ from pathlib import Path
 
 import protocol
 
-from . import transport
+from . import pidfile, transport
 
 _DAEMON_ROOT = Path(__file__).resolve().parents[2]
 _PROC_ROOT = Path("/proc")
@@ -134,14 +134,11 @@ def _pidfile(socket_path: str) -> Path:
 
 
 def _write_pidfile(socket_path: str, pid: int) -> None:
-    _pidfile(socket_path).write_text(str(pid))
+    pidfile.write_pid(_pidfile(socket_path), pid)
 
 
 def _read_pidfile(socket_path: str) -> int | None:
-    try:
-        return int(_pidfile(socket_path).read_text().strip())
-    except (FileNotFoundError, ValueError):
-        return None
+    return pidfile.read_pid(_pidfile(socket_path))
 
 
 def _clear_runtime_files(socket_path: str) -> None:

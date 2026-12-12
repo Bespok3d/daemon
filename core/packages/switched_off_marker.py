@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 
 DEACTIVATED_MARKER = "deactivated.json"
+RECOVERY_FAILURE_MARKER = "recovery_failure.json"
 AUTO_DEACTIVATED_PREFIX = "auto-deactivated: "
 _DURING_A_RECOVERY = "auto-deactivated during a recovery: "
 _STRANDED_START = "deactivated with "

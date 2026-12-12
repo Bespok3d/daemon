@@ -5,16 +5,22 @@
 A service with no `runas` (or `root`) runs as root, a kernel module is loaded by root, the older
 `start` and `stop` commands are run by the daemon as root, a link into an init.d folder is a boot
 script root runs at every boot, a link into a system folder (a udev rule, a program on root's path,
-a cron table) is read or run by root, and a `system-bin` program, in any of its variants, sits on
-root's own command path. Each of them runs a file from the plugin folder, so if the runtime user
-could change any file there it could run code as root.
+a cron table) is read or run by root, a `system-bin` program sits on root's own command path, a
+`kernel-module` is loaded by root at boot, and a `web-location` is read by the web server, which
+starts as root, all of them in any of their variants. Each of them runs a file from the plugin
+folder, so if the runtime user could change any file there it could run code as root. A web
+interface module (`ui-module`) is not root's: the browser runs it, and the printer serves it as the
+Klipper user.
 
 A link target is judged where it lands: with the printer's layout and the plugin's own settings
 filled in, and `..` resolved, so neither a setting nor a layout folder can aim a link at a system
 folder unseen. A target that still does not name one absolute folder could land anywhere, so it
-counts as read by root. Every link the printer recorded wiring for the plugin is judged too, so a
-link an earlier setting aimed at a system folder still counts after a reconfigure. The plugin's
-own boot script registrations are left out of that record: their scripts are root's already.
+counts as read by root, and so does a link into, or at a folder above, a system folder or a Bespok3d
+folder root runs or reads: the boot scripts and web server settings under `$BESPOK3D/etc`, the
+programs, modules and Python environments, and the daemon's own code in `$BESPOK3D/var/lib/daemon`.
+Every link the printer recorded wiring for the plugin is judged too, so a link an earlier setting
+aimed at a system folder still counts after a reconfigure. The plugin's own boot script
+registrations are left out of that record: their scripts are root's already.
 
 The folders named here are the plain Linux ones every printer shares, not one printer's layout.
 """
@@ -28,10 +34,15 @@ from .user_vars import expand, load_user_vars, with_declared_defaults
 from .wiring_record import recorded_links
 
 INIT_D_FOLDER = "init.d"
-SYSTEM_BIN_CLASS = "system-bin"
+ROOT_READ_CLASSES = frozenset({"system-bin", "kernel-module", "web-location"})
 ROOT_READ_FOLDERS = (
     "/etc", "/usr", "/bin", "/sbin", "/lib", "/lib64", "/boot", "/root", "/var/spool/cron",
 )
+LAYOUT_ROOT_FOLDERS = tuple(
+    f"$BESPOK3D/{folder}"
+    for folder in ("bin", "sbin", "etc", "lib", "venv", "venv-plugins", "var/lib/daemon")
+)
+LAYOUT_NAME_SIGN = "$"
 
 
 def root_runs_installed_plugin(
@@ -55,25 +66,33 @@ def _root_runs_with_settings(
 
 def root_runs_plugin_files(manifest: dict, vars: dict[str, str], wired_links: set[str]) -> bool:
     raw_install = manifest.get("install", {})
+    root_folders = _root_read_folders(vars)
     return (
         _has_root_service(raw_install)
         or bool(raw_install.get("kmodule"))
         or bool(raw_install.get("start"))
         or bool(manifest.get("stop"))
-        or _links_where_root_reads(raw_install, vars)
-        or any(_is_read_by_root(link) for link in wired_links)
-        or _places_a_system_program(raw_install)
+        or _links_where_root_reads(raw_install, vars, root_folders)
+        or any(_is_read_by_root(link, root_folders) for link in wired_links)
+        or _places_what_root_reads(raw_install)
     )
 
 
-def _is_read_by_root(target: str) -> bool:
-    if not target.startswith("/") or "$" in target:
+def _root_read_folders(vars: dict[str, str]) -> list[list[str]]:
+    layout_folders = [expand(folder, vars) for folder in LAYOUT_ROOT_FOLDERS]
+    known_layout_folders = [folder for folder in layout_folders if LAYOUT_NAME_SIGN not in folder]
+    return [_path_segments(posixpath.normpath(folder))
+            for folder in (*ROOT_READ_FOLDERS, *known_layout_folders)]
+
+
+def _is_read_by_root(target: str, root_folders: list[list[str]]) -> bool:
+    if not target.startswith("/") or LAYOUT_NAME_SIGN in target:
         return True
     segments = _path_segments(posixpath.normpath(target))
     if INIT_D_FOLDER in segments:
         return True
-    return any(_starts_with(segments, _path_segments(folder))
-               or _starts_with(_path_segments(folder), segments) for folder in ROOT_READ_FOLDERS)
+    return any(_starts_with(segments, folder) or _starts_with(folder, segments)
+               for folder in root_folders)
 
 
 def _path_segments(path: str) -> list[str]:
@@ -95,15 +114,17 @@ def _has_root_service(raw_install: dict) -> bool:
                for service in _records_in(raw_install.get("service", [])))
 
 
-def _links_where_root_reads(raw_install: dict, vars: dict[str, str]) -> bool:
+def _links_where_root_reads(
+    raw_install: dict, vars: dict[str, str], root_folders: list[list[str]]
+) -> bool:
     targets = [str(link.get("to", "")) for link in _records_in(raw_install.get("symlinks", []))]
-    return any(_is_read_by_root(expand(target, vars)) for target in targets)
+    return any(_is_read_by_root(expand(target, vars), root_folders) for target in targets)
 
 
-def _places_a_system_program(raw_install: dict) -> bool:
+def _places_what_root_reads(raw_install: dict) -> bool:
     placed = [
         entry
         for placement in _records_in(raw_install.get("place", []))
         for entry in (placement, *_records_in(placement.get("variants")))
     ]
-    return any(entry.get("class") == SYSTEM_BIN_CLASS for entry in placed)
+    return any(entry.get("class") in ROOT_READ_CLASSES for entry in placed)

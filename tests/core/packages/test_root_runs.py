@@ -6,8 +6,10 @@ plugin with none of them runs nothing as root.
 
 Before, a link into a system folder other than init.d (a udev rule, a program on root's path), a
 link a setting, a layout folder or `..` aimed there, a link at a folder above a system folder, a
-link left by an earlier setting, and a `system-bin` program set in a variant were missed, so the
-runtime user kept files root reads or runs."""
+link left by an earlier setting, a link at or into a Bespok3d folder root runs or reads (its `etc`,
+`bin` and Python folders, the daemon's code) or the Bespok3d folder itself, and a `system-bin`
+program set in a variant were missed, so the runtime user kept files root reads or runs. A web
+interface module is served to the browser, so root runs none of it."""
 
 import json
 from pathlib import Path
@@ -39,6 +41,8 @@ def _linking_to(target: str) -> dict:
     {"install": {"symlinks": [{"from": "files/s65", "to": "$BESPOK3D/etc/init.d/autostart/s65"}]}},
     {"install": {"symlinks": [{"from": "files/boot", "to": "$BESPOK3D/etc/init.d"}]}},
     {"install": {**KLIPPER_ONLY, "place": [{"class": "system-bin", "src": "files/bin/curl"}]}},
+    {"install": {**KLIPPER_ONLY, "place": [{"class": "web-location", "src": "files/feed.conf"}]}},
+    {"install": {**KLIPPER_ONLY, "place": [{"class": "kernel-module", "src": "files/tun.ko"}]}},
     _linking_to("/etc/udev/rules.d/99-cam.rules"),
     _linking_to("/usr/bin/tool"),
     _linking_to("//etc/./profile.d/x.sh"),
@@ -49,6 +53,14 @@ def _linking_to(target: str) -> dict:
     _linking_to("/"),
     _linking_to("rules.d/99-cam.rules"),
     _linking_to("$NOT_A_LAYOUT_FOLDER/x"),
+    _linking_to("$BESPOK3D/etc"),
+    _linking_to("$BESPOK3D"),
+    _linking_to("$BESPOK3D/usr/../etc"),
+    _linking_to("$BESPOK3D/etc/nginx/locations/feed.conf"),
+    _linking_to("$BESPOK3D/bin/tool"),
+    _linking_to("$BESPOK3D/venv/lib/python3.11/site-packages/worker.py"),
+    _linking_to("$BESPOK3D/var/lib/daemon/core/main.py"),
+    _linking_to("$BESPOK3D/var/lib"),
     {"install": {**KLIPPER_ONLY, "place": [{"name": "tool", "class": "bin", "variants": [
         {"when": {"arch": "aarch64"}, "src": "files/tool", "class": "system-bin"}]}]}},
 ])
@@ -69,10 +81,13 @@ def test_root_runs_the_files_of_a_plugin_a_setting_links_into_a_system_folder() 
     {"install": KLIPPER_ONLY, "stop": []},
     _linking_to("$BESPOK3D_KLIPPER/a.cfg"),
     _linking_to("$PRINTER_CFG"),
-    _linking_to("$BESPOK3D/etc/not-init.d/a"),
+    _linking_to("$BESPOK3D/var/lib/worker/state.db"),
     {"install": {"place": [{"class": "klipper-config", "src": "files/a.cfg"}], "start": []}},
     _linking_to("/home/lava/fluidd"),
     _linking_to("/etcetera/x"),
+    _linking_to("/home/lava/../lava/fluidd"),
+    _linking_to("$BESPOK3D_KLIPPER/x/../a.cfg"),
+    {"install": {**KLIPPER_ONLY, "place": [{"class": "ui-module", "src": "files/ui/x.mjs"}]}},
 ])
 def test_root_runs_nothing_of_a_plugin_that_has_it_run_nothing(manifest: dict) -> None:
     assert not root_runs_plugin_files(manifest, U1_LAYOUT, set())
@@ -87,6 +102,14 @@ def test_a_link_wired_into_a_system_folder_before_a_reconfigure_still_counts(
     tmp_path: Path,
 ) -> None:
     _record_links(tmp_path, ["/etc/udev/rules.d/99-cam.rules"])
+
+    root_runs, _ = root_runs_installed_plugin(tmp_path, {"install": KLIPPER_ONLY}, U1_LAYOUT, set())
+
+    assert root_runs
+
+
+def test_a_link_wired_at_the_bespok3d_etc_folder_still_counts(tmp_path: Path) -> None:
+    _record_links(tmp_path, ["/userdata/bespok3d/etc"])
 
     root_runs, _ = root_runs_installed_plugin(tmp_path, {"install": KLIPPER_ONLY}, U1_LAYOUT, set())
 
