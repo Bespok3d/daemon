@@ -21,6 +21,10 @@ as required, such as "true" written as text, is now asked for by the printer too
 or a recovery could give a plugin different values than the app showed, or let a plugin install
 without a setting it needs.
 
+The printer and the app now share one rule for the value a setting starts at, so they can no longer
+drift apart. A default that cannot be written into a file, such as a list, now counts as no
+default, as in the app, so the setting starts where the app's form starts it.
+
 A plugin with a setting that has no name, or a settings list the printer cannot read, is now refused
 at install with a plain message that its maker needs to fix it. Before, the install failed with an
 unclear error or went ahead with that setting ignored. Already on the printer, a settings change is

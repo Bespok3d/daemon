@@ -99,6 +99,15 @@ def test_a_setting_default_carrying_shell_text_leaves_the_commands_unreadable(
     assert legacy_permissions(PLUGIN_ID, manifest, RUNTIME_USER) is None
 
 
+def test_a_default_a_config_file_cannot_hold_is_never_written_so_it_is_not_read() -> None:
+    install = {"start": [f"sh {OWN_DIR}/files/s90cam start $CAM_PORT"]}
+    manifest = {
+        **_manifest(install), "config": [{"key": "CAM_PORT", "default": ["8080; reboot"]}],
+    }
+
+    assert legacy_permissions(PLUGIN_ID, manifest, RUNTIME_USER) == {"managed-service"}
+
+
 @pytest.mark.parametrize("field", [
     {"key": "CAM_PORT", "type": "toggle", "offValue": "8080; reboot"},
     {"key": "CAM_PORT", "type": "select", "options": ["$(reboot)", "8080"]},
