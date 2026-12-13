@@ -61,7 +61,7 @@ jobs:
           signing-key: ${{ secrets.REGISTRY_SIGNING_KEY }}
           bake: 'true'
           atom-repo: ${{ github.repository }}
-      - uses: Bespok3d/main-index/.github/actions/register-atoms@64c6058ae74e81a1eb3c29248369918a7dbec647
+      - uses: Bespok3d/main-index/.github/actions/register-atoms@88ba59992e366fa37388372b80ffd83475ef2e26
         if: ${{ steps.release.outputs.publish == 'true' }}
         with:
           atoms-dir: dist/registration
