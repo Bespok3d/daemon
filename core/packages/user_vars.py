@@ -12,10 +12,10 @@ import re
 from pathlib import Path
 from typing import cast
 
+from bespok3d_contract import is_plain_setting_value, setting_as_text, starting_setting_text
+
 from .. import python_env
 from .plugin_dir import contained_plugin_dir
-from .setting_kind_defaults import kind_defaults
-from .setting_number_text import decimal_as_text
 from .settings_shape import named_setting_fields, named_variables
 
 # The comma is allowed for list-valued config (e.g. NOTIFY_EVENTS="complete,error,cancelled"). It is
@@ -38,17 +38,14 @@ def user_vars_as_text(supplied: dict[str, object]) -> dict[str, str]:
     both are accepted here rather than refused at the door. Anything the daemon cannot write into a
     config file lands on validate_user_vars, which names the setting the user has to fix.
     """
-    return {key: setting_as_text(value) for key, value in supplied.items()}
+    return {key: _supplied_as_text(value) for key, value in supplied.items()}
 
 
-def setting_as_text(value: object) -> str:
-    # A toggle is rendered lowercase because that is what a manifest declares as its on/off value.
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if value is None:
-        return ""
-    if isinstance(value, float):
-        return decimal_as_text(value)
+def _supplied_as_text(value: object) -> str:
+    # A whole number a client sends is exact in Python's JSON reader, so it keeps every digit. A
+    # list or an object still becomes text, so the validator can refuse it by the setting's name.
+    if value is None or isinstance(value, str | float | bool):
+        return setting_as_text(value)
     return str(value)
 
 
@@ -97,29 +94,21 @@ def with_plugin_venv(vars: dict[str, str], plugin_id: str) -> dict[str, str]:
     return {**vars, python_env.PLUGIN_VENV_VAR: str(contained_plugin_dir(venv_root, plugin_id))}
 
 
-def _setting_starting_value(field: dict, kind_values: dict[str, object]) -> object:
-    # A missing or null default falls through to the field kind's value, as the app's
-    # `default ?? typeDefault` does, and a field of any other kind starts empty there.
-    declared = field.get("default")
-    if declared is not None:
-        return declared
-    return kind_values.get(field["key"], "")
-
-
 def _user_setting_defaults(manifest: dict) -> dict[str, str]:
     # A required setting's default counts like any other: the app's form starts from it, so an op
     # with no form gets the same value. Only a required setting that starts empty is refused.
-    kind_values = kind_defaults(manifest)
-    return {field["key"]: setting_as_text(_setting_starting_value(field, kind_values))
-            for field in named_setting_fields(manifest)}
+    return {field["key"]: starting_setting_text(field) for field in named_setting_fields(manifest)}
 
 
 def _variable_defaults(manifest: dict, setting_defaults: dict[str, str]) -> dict[str, str]:
-    # A missing or null default says nothing, so a value the setting already starts at stands, as
-    # in the app; a variable with no setting behind it starts empty.
+    # A default that is missing, null or not plain says nothing, so a value the setting already
+    # starts at stands, as in the app; a variable with no setting behind it starts empty.
     declared = {spec["name"]: spec.get("default") for spec in named_variables(manifest)}
-    return {name: setting_as_text(value) for name, value in declared.items()
-            if value is not None or name not in setting_defaults}
+    plain_defaults = {name: setting_as_text(value) for name, value in declared.items()
+                      if is_plain_setting_value(value)}
+    unset = {name: "" for name in declared
+             if name not in plain_defaults and name not in setting_defaults}
+    return {**unset, **plain_defaults}
 
 
 def with_declared_defaults(manifest: dict, supplied: dict[str, str]) -> dict[str, str]:

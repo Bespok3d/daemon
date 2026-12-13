@@ -11,7 +11,9 @@ defaults the manifest ships, and the value the printer fills in for a switch or 
 without one, are checked here, against the same rule.
 """
 
-from .user_vars import is_safe_setting_text, setting_as_text, with_declared_defaults
+from bespok3d_contract import is_plain_setting_value, setting_as_text
+
+from .user_vars import is_safe_setting_text, with_declared_defaults
 
 _LAYOUT_PREFIX = "BESPOK3D"
 
@@ -35,7 +37,11 @@ def _shadows_layout(setting: dict) -> bool:
 
 
 def _ships_unsafe_default(setting: dict) -> bool:
-    return "default" in setting and not is_safe_setting_text(setting_as_text(setting["default"]))
+    # A default that is not plain is never written anywhere: it counts as no default at all.
+    declared_default = setting.get("default")
+    if not is_plain_setting_value(declared_default):
+        return False
+    return not is_safe_setting_text(setting_as_text(declared_default))
 
 
 def _fills_in_unsafe_value(manifest: dict) -> bool:

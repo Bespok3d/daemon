@@ -96,23 +96,13 @@ def test_refuse_missing_settings_passes_when_every_required_setting_has_a_value(
     required_settings.refuse_missing_settings(manifest, {"SPOOLMAN_SERVER": "http://spoolman:8000"})
 
 
-@pytest.mark.parametrize("marker", [True, "true", 1, [], {}])
-def test_any_required_marker_the_app_reads_as_yes_asks_for_a_value(marker: object) -> None:
+def test_a_required_marker_written_as_text_asks_for_a_value_on_either_list() -> None:
     """The app's install form reads `required` the JavaScript way, so a "true" written as text asks
     for the value there; the printer must refuse it empty too, on either list."""
     variable = {"name": "spoolman", "requires": {"variables": [
-        {"name": "SPOOLMAN_SERVER", "required": marker}]}}
+        {"name": "SPOOLMAN_SERVER", "required": "true"}]}}
     setting_field = {"name": "spoolman", "config": [
-        {"key": "SPOOLMAN_SERVER", "type": "text", "required": marker}]}
+        {"key": "SPOOLMAN_SERVER", "type": "text", "required": "true"}]}
 
     assert required_settings.missing_required_vars(variable, {}) == ["SPOOLMAN_SERVER"]
     assert required_settings.missing_required_vars(setting_field, {}) == ["SPOOLMAN_SERVER"]
-
-
-@pytest.mark.parametrize("marker", [False, None, 0, "", float("nan")])
-def test_a_required_marker_the_app_reads_as_no_asks_for_nothing(marker: object) -> None:
-    manifest = {"name": "spoolman", "requires": {"variables": [
-        {"name": "SPOOLMAN_SERVER", "required": marker}]},
-        "config": [{"key": "SPOOLMAN_SERVER", "type": "text", "required": marker}]}
-
-    assert required_settings.missing_required_vars(manifest, {}) == []

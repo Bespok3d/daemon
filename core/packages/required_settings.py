@@ -3,22 +3,10 @@
 """The required-setting check: a plugin op is refused before anything is written when a setting
 the manifest marks required has no value."""
 
-import math
+from bespok3d_contract import is_required_setting
 
 from .errors import MissingSettingError
 from .settings_shape import has_malformed_settings, named_setting_fields, named_variables
-
-
-def marks_required(marker: object) -> bool:
-    """Whether a manifest's `required` value asks for a value, read the way the app reads it
-    (JavaScript truthiness): a "true" written as text counts, so the setting is asked for at
-    install instead of the plugin failing later without it. Python's own truthiness differs on an
-    empty list or object and on NaN, so it is spelled out."""
-    if marker is None or marker is False or marker == "":
-        return False
-    if isinstance(marker, int | float):
-        return marker != 0 and not math.isnan(marker)
-    return True
 
 
 def _required_setting_names(manifest: dict) -> list[str]:
@@ -26,9 +14,9 @@ def _required_setting_names(manifest: dict) -> list[str]:
     two places, its `requires.variables` or the `config` fields the app shows as a form, and both
     mean the plugin cannot work without a value."""
     from_variables = [spec["name"] for spec in named_variables(manifest)
-                      if marks_required(spec.get("required"))]
+                      if is_required_setting(spec)]
     from_setting_fields = [field["key"] for field in named_setting_fields(manifest)
-                           if marks_required(field.get("required"))]
+                           if is_required_setting(field)]
     return list(dict.fromkeys([*from_variables, *from_setting_fields]))
 
 

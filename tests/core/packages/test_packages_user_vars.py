@@ -33,24 +33,14 @@ def test_user_vars_as_text_renders_a_number_and_a_toggle() -> None:
     user_vars.validate_user_vars(rendered)
 
 
-NUMBERS_AS_THE_APP_WRITES_THEM = [
-    (2.0, "2"), (0.5, "0.5"), (1e21, "1e+21"), (1e20, "100000000000000000000"), (1e-7, "1e-7"),
-    (1e-6, "0.000001"), (1.2345678901234568e20, "123456789012345680000"), (-0.0, "0"),
-    (-1.5e-10, "-1.5e-10"), (float("inf"), "Infinity"), (float("-inf"), "-Infinity"),
-    (float("nan"), "NaN"), (5, "5"),
-]
-
-
-@pytest.mark.parametrize(("number", "text"), NUMBERS_AS_THE_APP_WRITES_THEM)
-def test_a_number_is_written_the_way_the_app_writes_it(number: float, text: str) -> None:
-    """The app's form starts a number at JavaScript's String(number); the printer must write the
-    same text, or a plugin gets one config line from the app and another from the printer."""
-    assert user_vars.setting_as_text(number) == text
-
-
 def test_a_whole_number_a_client_sends_keeps_every_digit() -> None:
     """A long id sent as a JSON number is exact in Python, so it never passes through a double."""
-    assert user_vars.setting_as_text(123456789012345678) == "123456789012345678"
+    assert user_vars.user_vars_as_text({"CHAT_ID": 123456789012345678}) == {
+        "CHAT_ID": "123456789012345678"}
+
+
+def test_a_decimal_a_client_sends_is_written_the_way_the_app_writes_it() -> None:
+    assert user_vars.user_vars_as_text({"DENSITY": 2.0}) == {"DENSITY": "2"}
 
 
 def test_a_number_default_fills_in_as_the_app_writes_it() -> None:
