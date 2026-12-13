@@ -128,6 +128,10 @@ The settings, `wiring.json`, the stock originals and the link backups are copied
 hard-linked: the daemon rewrites them in place while it installs, and the installed version must
 keep its own until the update has worked.
 
+A template the package left out is copied too, through folders opened without following a link
+(`core/packages/template_copies.py`): the render reads a template only as a file with one link, and
+a hard link carried across would have a second name in the installed folder.
+
 The installed version's services keep running while the package is checked, so just before the
 swap the carry runs again: a file one of them made, or replaced with a new file under the same
 name, since the staged copy was filled is carried across too.

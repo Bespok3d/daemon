@@ -32,10 +32,10 @@ def _replace_by_rename(plugin_dir: Path, relative_path: str, content: str) -> No
 
 def test_a_file_the_service_replaced_since_staging_is_carried_again(tmp_path: Path) -> None:
     plugin_dir, staged_dir = _folders(tmp_path)
-    carry_installed_state(plugin_dir, staged_dir, set())
+    carry_installed_state(plugin_dir, staged_dir, set(), frozenset())
     _replace_by_rename(plugin_dir, SAVED, "saved after staging\n")
 
-    carry_installed_state(plugin_dir, staged_dir, set())
+    carry_installed_state(plugin_dir, staged_dir, set(), frozenset())
 
     assert (staged_dir / SAVED).read_text() == "saved after staging\n"
     assert (staged_dir / SAVED).stat().st_ino == (plugin_dir / SAVED).stat().st_ino
@@ -47,7 +47,7 @@ def test_a_file_the_package_shipped_stays_the_packages(tmp_path: Path) -> None:
         (folder / SHIPPED).parent.mkdir(parents=True)
         (folder / SHIPPED).write_text(content)
 
-    carry_installed_state(plugin_dir, staged_dir, {SHIPPED})
+    carry_installed_state(plugin_dir, staged_dir, {SHIPPED}, frozenset())
 
     assert (staged_dir / SHIPPED).read_text() == "from the package\n"
     assert (staged_dir / SAVED).read_text() == "saved before staging\n"

@@ -41,6 +41,7 @@ from .plugin_dir import contained_plugin_dir
 from .print_guard import guard_no_print_during_restart
 from .settings_shape import refuse_malformed_settings
 from .staged_update.staging import dropped_on_refusal, fresh_staged_dir
+from .template_copies import template_sources
 from .unpacked_size import refuse_package_that_does_not_fit
 from .unreadable_install import refuse_unreadable_install
 
@@ -129,7 +130,8 @@ def _stage(
     _write_staged_copy(package_zip, members, staged_dir)
     if plugin_dir.is_dir():
         not_carried = left_behind(plugin_dir, manifest) | shipped_paths(members)
-        carry_installed_state(plugin_dir, staged_dir, not_carried)
+        carry_installed_state(plugin_dir, staged_dir, not_carried,
+                              template_sources(manifest, members))
     _refuse_unbaked_dependencies(staged_dir)
 
 

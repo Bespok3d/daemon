@@ -2,6 +2,11 @@
 
 ## 0.16.0
 
+An update that leaves out a config template the printer already holds now works. Before, it
+failed with "the template is not a plain file of the plugin" and the installed version was
+put back. This hit every plugin with a template, such as Camera HW Accel, the Bambu and
+Creality RFID readers, and Spoolman.
+
 A setting left empty because it came empty now takes the default a later version of its plugin
 brings. Before, the empty value kept winning over the new default. A setting the user emptied or
 typed stays as the user left it. A setting left empty before this version, on a plugin already

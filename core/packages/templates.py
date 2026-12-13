@@ -68,8 +68,7 @@ def _template_body(plugin_dir: Path, template_rel: str) -> str:
 
 def _write_output(plugin_dir: Path, template_to: str, rendered: str) -> None:
     *folder_names, output_name = PurePosixPath(template_to).parts
-    plugin_folder = os.open(plugin_dir, os.O_RDONLY | os.O_DIRECTORY)
-    folder_fd = functools.reduce(_child_folder, folder_names, plugin_folder)
+    folder_fd = open_folder_without_following(plugin_dir, folder_names)
     try:
         _unlink_if_there(output_name, folder_fd)
         output_fd = os.open(output_name, _OUTPUT_WRITE_FLAGS, _OUTPUT_MODE, dir_fd=folder_fd)
@@ -77,6 +76,13 @@ def _write_output(plugin_dir: Path, template_to: str, rendered: str) -> None:
         os.close(folder_fd)
     with open(output_fd, "w", encoding="utf-8") as output_stream:
         output_stream.write(rendered)
+
+
+def open_folder_without_following(root_dir: Path, folder_names: list[str]) -> int:
+    """The folder `folder_names` leads to under `root_dir`, opened without following a link on
+    the way. A folder that is missing is made first."""
+    root_fd = os.open(root_dir, os.O_RDONLY | os.O_DIRECTORY)
+    return functools.reduce(_child_folder, folder_names, root_fd)
 
 
 def _child_folder(parent_fd: int, folder_name: str) -> int:

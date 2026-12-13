@@ -27,6 +27,7 @@ from .baseline import STOCK_COPIES_DIR
 from .blank_record import UNTOUCHED_BLANKS_FILE
 from .manifest import readable_manifest
 from .members import declared_paths
+from .template_copies import copy_carried_templates
 from .user_vars import USER_VARS_FILE
 from .version_files import files_of_version
 from .wiring_record import LINK_BACKUPS_DIR, WIRING_RECORD
@@ -45,10 +46,14 @@ def left_behind(plugin_dir: Path, new_manifest: dict) -> set[str]:
     return files_of_version(plugin_dir, installed) - declared_paths(new_manifest.get("files", []))
 
 
-def carry_installed_state(plugin_dir: Path, staged_dir: Path, not_carried: set[str]) -> None:
+def carry_installed_state(
+    plugin_dir: Path, staged_dir: Path, not_carried: set[str], template_sources: frozenset[str],
+) -> None:
     """Hard-link into the staged copy every entry of the installed folder except the ones not
     carried: what the package shipped and what the installed version left behind. An entry carried
-    before and replaced in the installed folder since is linked again."""
+    before and replaced in the installed folder since is linked again. A carried template source
+    is copied, not linked (`template_copies.py`)."""
+    not_linked = not_carried | template_sources
     try:
         for folder, subfolders, files, folder_fd in os.fwalk(plugin_dir, follow_symlinks=False):
             relative = os.path.relpath(folder, plugin_dir)
@@ -59,7 +64,8 @@ def carry_installed_state(plugin_dir: Path, staged_dir: Path, not_carried: set[s
                             if name not in folder_links and name != COMPILED_CACHE_DIR]
             _make_missing_folders(staged_folder, real_folders)
             subfolders[:] = _folders_to_enter(staged_folder, real_folders)
-            _link_entries(staged_folder, relative, [*files, *folder_links], folder_fd, not_carried)
+            _link_entries(staged_folder, relative, [*files, *folder_links], folder_fd, not_linked)
+        copy_carried_templates(plugin_dir, staged_dir, template_sources - not_carried)
     except OSError as refused:
         raise ValueError(f"the installed version's files could not be kept: {refused}") from refused
 
@@ -75,10 +81,10 @@ def _folders_to_enter(staged_folder: Path, folder_names: list[str]) -> list[str]
 
 
 def _link_entries(
-    staged_folder: Path, relative: str, entries: list[str], folder_fd: int, not_carried: set[str],
+    staged_folder: Path, relative: str, entries: list[str], folder_fd: int, not_linked: set[str],
 ) -> None:
     carried = [name for name in entries
-               if os.path.normpath(os.path.join(relative, name)) not in not_carried]
+               if os.path.normpath(os.path.join(relative, name)) not in not_linked]
     for name in carried:
         _carry_again_if_stale(name, staged_folder / name, os.path.join(relative, name), folder_fd)
 

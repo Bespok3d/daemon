@@ -20,6 +20,7 @@ from ..carry import carry_installed_state, left_behind
 from ..placement import points_into, unwire_links
 from ..recovery import restart_services
 from ..start_commands import run_plugin_start_commands
+from ..template_copies import template_sources
 from ..wiring_record import forget_recorded_paths
 from .retirement import Retirement, planned_retirement
 from .staging import swap_in
@@ -73,7 +74,8 @@ def _carry_what_appeared_since_staging(staged: StagedPackage) -> None:
     swap."""
     if staged.plugin_dir.is_dir():
         not_carried = left_behind(staged.plugin_dir, staged.manifest) | staged.shipped
-        carry_installed_state(staged.plugin_dir, staged.staged_dir, not_carried)
+        carry_installed_state(staged.plugin_dir, staged.staged_dir, not_carried,
+                              template_sources(staged.manifest, staged.shipped))
 
 
 def _retire_links(plugin_dir: Path, destinations: set[str]) -> dict:

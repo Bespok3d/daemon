@@ -10,6 +10,7 @@ printer stays as it was. A first install has nothing on disk to vouch, so any fi
 refused, except a template's render target: install writes that file itself.
 """
 
+from collections.abc import Iterable
 from pathlib import Path
 
 from .extraction import entry_the_write_unlinks
@@ -25,7 +26,7 @@ def refuse_unbacked_left_out_files(
     plugin_dir: Path, deployed_members: list[str], manifest: dict,
 ) -> None:
     """Raise unless every listed file the package left out is already on disk as signed."""
-    left_out = _left_out_paths(deployed_members, manifest)
+    left_out = left_out_paths(deployed_members, manifest)
     if not left_out:
         return
     replaced = _replaced_by_the_write(plugin_dir, deployed_members)
@@ -37,7 +38,7 @@ def refuse_unbacked_left_out_files(
         raise IntegrityError(plugin_dir.name, MISSING_MEMBER, unbacked)
 
 
-def _left_out_paths(deployed_members: list[str], manifest: dict) -> set[str]:
+def left_out_paths(deployed_members: Iterable[str], manifest: dict) -> set[str]:
     """The declared paths the zip does not carry. Found before `verifiable_files`, so a full
     package never reaches the variant read the render targets need."""
     declared = declared_paths(manifest.get("files", []))

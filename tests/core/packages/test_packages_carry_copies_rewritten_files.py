@@ -25,7 +25,7 @@ def test_files_the_daemon_rewrites_are_copied_and_the_rest_hard_linked(tmp_path:
     _installed_folder(plugin_dir)
     staged_dir.mkdir()
 
-    carry_installed_state(plugin_dir, staged_dir, set())
+    carry_installed_state(plugin_dir, staged_dir, set(), frozenset())
 
     for relative_path in REWRITTEN:
         installed, carried = plugin_dir / relative_path, staged_dir / relative_path
@@ -42,7 +42,7 @@ def test_rewriting_the_carried_settings_leaves_the_installed_ones_as_they_were(
     staged_dir = tmp_path / "staged"
     _installed_folder(plugin_dir)
     staged_dir.mkdir()
-    carry_installed_state(plugin_dir, staged_dir, set())
+    carry_installed_state(plugin_dir, staged_dir, set(), frozenset())
 
     with (staged_dir / "user_vars.json").open("w") as rewritten:
         rewritten.write('{"WORKER_PORT": "1"}\n')
