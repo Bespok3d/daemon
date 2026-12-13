@@ -6,8 +6,8 @@ The app's form never shows such a field empty: a switch starts at its off value 
 its first option (the app's typeDefault, data/plugin-vars/resolve.ts). An op with no form (an
 update that adds the field, a recovery, a client that skips the form) must get the same value, or
 the daemon refuses as missing a required setting the app considers answered. A field of any other
-kind has no such value, so it is left out here, and so is a value that is not plain text, a number
-or a switch state: written into a config file it would be gibberish.
+kind has no such value, so it is left out here (it starts empty), and so is a value that is not
+plain text, a number or a switch state: written into a config file it would be gibberish.
 """
 
 from collections.abc import Callable
@@ -19,8 +19,9 @@ _PLAIN_VALUE_TYPES = (str, int, float)
 
 
 def _toggle_value(field: dict) -> object:
+    # An off value that is not plain says nothing a config file can hold, so it reads as undeclared.
     off_value = field.get("offValue")
-    return _TOGGLE_OFF_WHEN_UNDECLARED if off_value is None else off_value
+    return off_value if isinstance(off_value, _PLAIN_VALUE_TYPES) else _TOGGLE_OFF_WHEN_UNDECLARED
 
 
 def _select_value(field: dict) -> object:

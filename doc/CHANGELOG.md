@@ -14,6 +14,13 @@ A required switch or dropdown with no default now gets the value the app's form 
 for a switch, the first choice for a dropdown. Before, the app filled it but the printer did not, so
 an update that added such a setting, or a recovery, was refused or switched the plugin off.
 
+The printer now fills in a plugin's settings exactly as the app's install form does. A setting with
+no default starts empty instead of leaving its name written in the plugin's files. A number such as
+2.0 is written as 2, the way the app writes it. A setting marked required in any way the app reads
+as required, such as "true" written as text, is now asked for by the printer too. Before, an update
+or a recovery could give a plugin different values than the app showed, or let a plugin install
+without a setting it needs.
+
 A plugin with a setting that has no name, or a settings list the printer cannot read, is now refused
 at install with a plain message that its maker needs to fix it. Before, the install failed with an
 unclear error or went ahead with that setting ignored. Already on the printer, a settings change is

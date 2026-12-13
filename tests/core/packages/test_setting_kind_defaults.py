@@ -7,20 +7,20 @@ import pytest
 
 from core.packages import required_settings, user_vars
 
-# The app's typeDefault (data/plugin-vars/resolve.ts) for a switch and a dropdown. Where the app
-# starts a field at "" (text, no type, no plain option), the daemon fills nothing, as it always has.
+# The app's typeDefault (data/plugin-vars/resolve.ts): a switch and a dropdown start at a value, a
+# field of any other kind (text, no type, no plain option) starts at "", as the app sends it.
 UNTOUCHED_VALUES = [
     ({"key": "REPUSH", "type": "toggle"}, {"REPUSH": "false"}),
     ({"key": "REPUSH", "type": "toggle", "offValue": "0", "onValue": "1"}, {"REPUSH": "0"}),
     ({"key": "MODE", "type": "select", "options": ["auto", "manual"]}, {"MODE": "auto"}),
-    ({"key": "MODE", "type": "select", "options": []}, {}),
-    ({"key": "MODE", "type": "select"}, {}),
-    ({"key": "SERVER", "type": "text"}, {}),
-    ({"key": "SERVER"}, {}),
-    ({"key": "SERVER", "type": ["text"]}, {}),
+    ({"key": "MODE", "type": "select", "options": []}, {"MODE": ""}),
+    ({"key": "MODE", "type": "select"}, {"MODE": ""}),
+    ({"key": "SERVER", "type": "text"}, {"SERVER": ""}),
+    ({"key": "SERVER"}, {"SERVER": ""}),
+    ({"key": "SERVER", "type": ["text"]}, {"SERVER": ""}),
     ({"key": "MODE", "type": "select", "options": [3, 4]}, {"MODE": "3"}),
-    ({"key": "MODE", "type": "select", "options": [{"value": "auto"}]}, {}),
-    ({"key": "REPUSH", "type": "toggle", "offValue": ["0"]}, {}),
+    ({"key": "MODE", "type": "select", "options": [{"value": "auto"}]}, {"MODE": ""}),
+    ({"key": "REPUSH", "type": "toggle", "offValue": ["0"]}, {"REPUSH": "false"}),
     ({"key": "REPUSH", "type": "toggle", "default": None}, {"REPUSH": "false"}),
     ({"key": "MODE", "type": "select", "options": ["auto"], "default": None}, {"MODE": "auto"}),
     ({"key": "SERVER", "type": "text", "default": None}, {"SERVER": ""}),

@@ -15,6 +15,7 @@ from typing import cast
 from .. import python_env
 from .plugin_dir import contained_plugin_dir
 from .setting_kind_defaults import kind_defaults
+from .setting_number_text import decimal_as_text
 from .settings_shape import named_setting_fields, named_variables
 
 # The comma is allowed for list-valued config (e.g. NOTIFY_EVENTS="complete,error,cancelled"). It is
@@ -46,6 +47,8 @@ def setting_as_text(value: object) -> str:
         return "true" if value else "false"
     if value is None:
         return ""
+    if isinstance(value, float):
+        return decimal_as_text(value)
     return str(value)
 
 
@@ -94,22 +97,27 @@ def with_plugin_venv(vars: dict[str, str], plugin_id: str) -> dict[str, str]:
     return {**vars, python_env.PLUGIN_VENV_VAR: str(contained_plugin_dir(venv_root, plugin_id))}
 
 
+def _setting_starting_value(field: dict, kind_values: dict[str, object]) -> object:
+    # A missing or null default falls through to the field kind's value, as the app's
+    # `default ?? typeDefault` does, and a field of any other kind starts empty there.
+    declared = field.get("default")
+    if declared is not None:
+        return declared
+    return kind_values.get(field["key"], "")
+
+
 def _user_setting_defaults(manifest: dict) -> dict[str, str]:
     # A required setting's default counts like any other: the app's form starts from it, so an op
-    # with no form gets the same value. Only a required setting with no default is refused. A null
-    # default falls through to the field kind's value, as the app's `default ?? typeDefault` does.
-    declared = {field["key"]: field["default"]
-                for field in named_setting_fields(manifest) if "default" in field}
-    undeclared_kind_values = {key: value for key, value in kind_defaults(manifest).items()
-                              if declared.get(key) is None}
-    starting_values = {**declared, **undeclared_kind_values}
-    return {key: setting_as_text(value) for key, value in starting_values.items()}
+    # with no form gets the same value. Only a required setting that starts empty is refused.
+    kind_values = kind_defaults(manifest)
+    return {field["key"]: setting_as_text(_setting_starting_value(field, kind_values))
+            for field in named_setting_fields(manifest)}
 
 
 def _variable_defaults(manifest: dict, setting_defaults: dict[str, str]) -> dict[str, str]:
-    # A null default says nothing, so a value the setting already starts at stands, as in the app.
-    declared = {spec["name"]: spec["default"]
-                for spec in named_variables(manifest) if "default" in spec}
+    # A missing or null default says nothing, so a value the setting already starts at stands, as
+    # in the app; a variable with no setting behind it starts empty.
+    declared = {spec["name"]: spec.get("default") for spec in named_variables(manifest)}
     return {name: setting_as_text(value) for name, value in declared.items()
             if value is not None or name not in setting_defaults}
 
@@ -120,8 +128,9 @@ def with_declared_defaults(manifest: dict, supplied: dict[str, str]) -> dict[str
 
     A manifest that declares a default is stating what the plugin does when the user says nothing
     about that setting, so a client that omits it must get that value. Without this the omitted
-    name is in no expansion table, and the config file keeps the literal `$NAME` text. A switch or
-    a dropdown with no declared default gets the value the app's form starts it at.
+    name is in no expansion table, and the config file keeps the literal `$NAME` text. A setting
+    with no declared default gets the value the app's form starts it at: a switch its off value, a
+    dropdown its first option, anything else an empty value.
 
     The user-facing `config` fields count too: a plugin update that adds one finds saved settings
     without it (recover, update), and an app that read an older catalog entry never sends it.
