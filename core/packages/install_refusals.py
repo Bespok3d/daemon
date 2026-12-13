@@ -16,8 +16,8 @@ from .dependencies import installed_conflicts, unsatisfied_requirements
 from .errors import ConflictError, PlacementError, RequirementError
 from .file_drift import refuse_changed_package
 from .placement_refusals import destination_holders, ui_module_refusal
+from .required_settings import refuse_missing_settings
 from .runas_refusal import runas_refusal
-from .user_vars import refuse_missing_settings
 
 
 def refuse_staged(plugin_root: Path, staged: StagedPackage, full_vars: dict[str, str]) -> None:

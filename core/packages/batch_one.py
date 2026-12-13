@@ -18,10 +18,11 @@ from .file_drift import refuse_changed_package
 from .installer import PhaseListener, apply_install_deferred
 from .integrity import IntegrityError
 from .placement_vars import placement_vars
+from .required_settings import refuse_missing_settings
 from .staged_update.staged_install import put_in_place
 from .staged_update.staging import dropped_on_refusal
 from .staged_update.update_outcome import finalized, kept_or_undone
-from .user_vars import persist_user_vars, refuse_missing_settings, with_declared_defaults
+from .user_vars import persist_user_vars, with_declared_defaults
 
 
 def _refused_while_staged(staged: StagedPackage, full_vars: dict[str, str]) -> str | None:

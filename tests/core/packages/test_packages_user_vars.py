@@ -1,15 +1,15 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """User-variable handling has a canonical home in core.packages.user_vars (validation, the $VAR
-expander, persistence to user_vars.json, the per-plugin venv var, and required-variable checks) and
-stays reachable from the core.packages namespace as packages.validate_user_vars (the api consumes
-it through the facade)."""
+expander, persistence to user_vars.json, the per-plugin venv var); the required-setting check is in
+core.packages.required_settings. It stays reachable from the core.packages namespace as
+packages.validate_user_vars (the api consumes it through the facade)."""
 from pathlib import Path
 
 import pytest
 
 from core import packages
-from core.packages import user_vars
+from core.packages import required_settings, user_vars
 
 
 def test_symbols_reexported_from_package_namespace() -> None:
@@ -61,19 +61,6 @@ def test_with_plugin_venv_exposes_venv_path() -> None:
     full_vars = user_vars.with_plugin_venv({"BESPOK3D": "/userdata/bespok3d"}, "spoolman")
     assert "PLUGIN_VENV" in full_vars
     assert full_vars["PLUGIN_VENV"].endswith("venv-plugins/spoolman")
-
-
-def test_missing_required_vars_lists_required_and_absent() -> None:
-    manifest = {
-        "requires": {
-            "variables": [
-                {"name": "SERVER", "required": True},
-                {"name": "MODE", "required": False},
-                {"name": "TOKEN", "required": True},
-            ]
-        }
-    }
-    assert user_vars.missing_required_vars(manifest, {"SERVER": "set"}) == ["TOKEN"]
 
 
 def test_declared_default_fills_a_setting_the_client_never_sent() -> None:
@@ -145,7 +132,7 @@ def test_a_required_setting_is_filled_from_its_default() -> None:
     settings = user_vars.with_declared_defaults(manifest, {})
 
     assert settings == {"IDLE_TIMEOUT_SECONDS": "7200"}
-    assert user_vars.missing_required_vars(manifest, settings) == []
+    assert required_settings.missing_required_vars(manifest, settings) == []
 
 
 def test_a_required_setting_cleared_by_the_client_is_still_missing() -> None:
@@ -156,7 +143,7 @@ def test_a_required_setting_cleared_by_the_client_is_still_missing() -> None:
 
     settings = user_vars.with_declared_defaults(manifest, {"IDLE_TIMEOUT_SECONDS": ""})
 
-    assert user_vars.missing_required_vars(manifest, settings) == ["IDLE_TIMEOUT_SECONDS"]
+    assert required_settings.missing_required_vars(manifest, settings) == ["IDLE_TIMEOUT_SECONDS"]
 
 
 def test_a_required_setting_with_no_default_is_still_missing() -> None:
@@ -166,31 +153,10 @@ def test_a_required_setting_with_no_default_is_still_missing() -> None:
 
     settings = user_vars.with_declared_defaults(manifest, {})
 
-    assert user_vars.missing_required_vars(manifest, settings) == ["APPRISE_URL"]
+    assert required_settings.missing_required_vars(manifest, settings) == ["APPRISE_URL"]
 
 
 def test_a_config_field_without_a_key_is_ignored() -> None:
     manifest = {"name": "odd", "config": [{"name": "MODE", "default": "auto"}]}
 
     assert user_vars.with_declared_defaults(manifest, {}) == {}
-
-
-def test_refuse_missing_settings_names_the_required_setting_with_no_value() -> None:
-    manifest = {"name": "spoolman", "requires": {"variables": [
-        {"name": "SPOOLMAN_SERVER", "required": True},
-        {"name": "SPOOLMAN_MODE", "required": False, "default": "auto"},
-    ]}}
-
-    with pytest.raises(packages.MissingSettingError) as refused:
-        user_vars.refuse_missing_settings(manifest, {"SPOOLMAN_MODE": "auto"})
-
-    assert refused.value.missing == ["SPOOLMAN_SERVER"]
-    assert refused.value.plugin_id == "spoolman"
-
-
-def test_refuse_missing_settings_passes_when_every_required_setting_has_a_value() -> None:
-    manifest = {"name": "spoolman", "requires": {"variables": [
-        {"name": "SPOOLMAN_SERVER", "required": True},
-    ]}}
-
-    user_vars.refuse_missing_settings(manifest, {"SPOOLMAN_SERVER": "http://spoolman:8000"})

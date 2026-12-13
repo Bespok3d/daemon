@@ -34,8 +34,9 @@ from ..left_out import skipped_result
 from ..live_original import inside_a_recovery
 from ..patch_handover import commit_patch_handover
 from ..placement_vars import placement_vars
+from ..required_settings import missing_required_vars
 from ..settle_originals import settle_before_switch_off
-from ..user_vars import load_user_vars, missing_required_vars, with_declared_defaults
+from ..user_vars import load_user_vars, with_declared_defaults
 
 # Same shape as installer.PhaseListener, declared here because importing installer at module top
 # would hit it half-loaded (it imports this package).

@@ -1,0 +1,96 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The required-setting check (core.packages.required_settings): a setting the manifest marks
+required, in `requires.variables` or in a `config` field the user may set, must have a value."""
+import pytest
+
+from core import packages
+from core.packages import required_settings, user_vars
+
+
+def test_missing_required_vars_lists_required_and_absent() -> None:
+    manifest = {
+        "requires": {
+            "variables": [
+                {"name": "SERVER", "required": True},
+                {"name": "MODE", "required": False},
+                {"name": "TOKEN", "required": True},
+            ]
+        }
+    }
+    assert required_settings.missing_required_vars(manifest, {"SERVER": "set"}) == ["TOKEN"]
+
+
+def test_a_setting_required_only_in_the_settings_list_is_missing_without_a_value() -> None:
+    """A manifest may mark a setting required only in its `config` fields, the app's form."""
+    manifest = {"name": "panda-pwr", "requires": {"variables": [{"name": "PANDA_PWR_HOST"}]},
+                "config": [{"key": "PANDA_PWR_HOST", "type": "text", "required": True}]}
+
+    settings = user_vars.with_declared_defaults(manifest, {})
+
+    assert required_settings.missing_required_vars(manifest, settings) == ["PANDA_PWR_HOST"]
+
+
+def test_a_required_setting_the_user_cannot_set_is_not_asked_for() -> None:
+    """The app never asks for a field with `userEditable: false`, so the daemon must not refuse
+    an install over it either."""
+    manifest = {"name": "panda-pwr", "config": [
+        {"key": "PANDA_PWR_HOST", "type": "text", "required": True, "userEditable": False},
+    ]}
+
+    assert required_settings.missing_required_vars(manifest, {}) == []
+
+
+def test_a_setting_required_only_in_the_settings_list_is_filled_from_its_default() -> None:
+    manifest = {"name": "panda-breath", "config": [
+        {"key": "M191_WAIT_LIMIT_MINUTES", "type": "number", "required": True, "default": 30},
+    ]}
+
+    settings = user_vars.with_declared_defaults(manifest, {})
+
+    assert required_settings.missing_required_vars(manifest, settings) == []
+
+
+def test_a_setting_required_in_both_places_is_named_once() -> None:
+    manifest = {"name": "spoolman",
+                "requires": {"variables": [{"name": "SPOOLMAN_SERVER", "required": True},
+                                           {"name": "SPOOLMAN_TOKEN", "required": True}]},
+                "config": [{"key": "SPOOLMAN_SERVER", "type": "text", "required": True},
+                           {"key": "SPOOLMAN_MODE", "type": "select", "required": True}]}
+
+    assert required_settings.missing_required_vars(manifest, {}) == [
+        "SPOOLMAN_SERVER", "SPOOLMAN_TOKEN", "SPOOLMAN_MODE",
+    ]
+
+
+def test_refuse_missing_settings_refuses_a_setting_required_only_in_the_settings_list() -> None:
+    manifest = {"name": "panda-pwr", "config": [
+        {"key": "PANDA_PWR_HOST", "type": "text", "required": True},
+        {"key": "HISTORY_DAYS", "type": "number"},
+    ]}
+
+    with pytest.raises(packages.MissingSettingError) as refused:
+        required_settings.refuse_missing_settings(manifest, {"HISTORY_DAYS": "7"})
+
+    assert refused.value.missing == ["PANDA_PWR_HOST"]
+
+
+def test_refuse_missing_settings_names_the_required_setting_with_no_value() -> None:
+    manifest = {"name": "spoolman", "requires": {"variables": [
+        {"name": "SPOOLMAN_SERVER", "required": True},
+        {"name": "SPOOLMAN_MODE", "required": False, "default": "auto"},
+    ]}}
+
+    with pytest.raises(packages.MissingSettingError) as refused:
+        required_settings.refuse_missing_settings(manifest, {"SPOOLMAN_MODE": "auto"})
+
+    assert refused.value.missing == ["SPOOLMAN_SERVER"]
+    assert refused.value.plugin_id == "spoolman"
+
+
+def test_refuse_missing_settings_passes_when_every_required_setting_has_a_value() -> None:
+    manifest = {"name": "spoolman", "requires": {"variables": [
+        {"name": "SPOOLMAN_SERVER", "required": True},
+    ]}}
+
+    required_settings.refuse_missing_settings(manifest, {"SPOOLMAN_SERVER": "http://spoolman:8000"})

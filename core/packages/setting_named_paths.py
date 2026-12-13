@@ -4,7 +4,8 @@
 that setting has a value."""
 
 from ..intent import normalize_install
-from .user_vars import expand, missing_required_vars
+from .required_settings import missing_required_vars
+from .user_vars import expand
 
 _SETTING_PROBE = "a value no setting holds"
 

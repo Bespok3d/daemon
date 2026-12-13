@@ -18,10 +18,11 @@ from .placement_vars import placement_vars
 from .plugin_dir import contained_plugin_dir
 from .print_guard import guard_no_print_during_restart
 from .recovery import op_context, restart_phases
+from .required_settings import refuse_missing_settings
 from .staged_update.staging import refuse_while_cut_off
 from .start_commands import run_plugin_start_commands
 from .templates import render_templates
-from .user_vars import persist_user_vars, refuse_missing_settings, with_declared_defaults
+from .user_vars import persist_user_vars, with_declared_defaults
 
 
 def run_reconfigure(

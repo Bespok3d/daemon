@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Edge cases for rendering a plugin's config from user-supplied settings (core.packages.user_vars).
+"""Edge cases for rendering a plugin's config from user-supplied settings (core.packages.user_vars
+and core.packages.required_settings).
 
 The governing invariant: a config written to the printer must never contain an unfilled
 placeholder or a value that breaks the config format, because Klipper refuses to start on a bad
@@ -11,7 +12,7 @@ either.
 import pytest
 
 from core import packages
-from core.packages import user_vars
+from core.packages import required_settings, user_vars
 
 
 def test_expand_leaves_an_unmatched_placeholder_literal_rather_than_blanking_it() -> None:
@@ -56,13 +57,10 @@ def test_validate_user_vars_rejects_a_dollar_sign_value() -> None:
 
 def test_refuse_missing_settings_rejects_a_whitespace_only_required_value() -> None:
     """A required setting satisfied only by spaces must be refused exactly like an empty one: it
-    renders into the config as an effectively blank value while passing a plain truthiness check.
-
-    BROKEN: `missing_required_vars` treats a non-empty string as present without stripping it, so
-    a whitespace-only required setting slips past the existing empty-required-setting fix."""
+    renders into the config as an effectively blank value while passing a plain truthiness check."""
     manifest = {"name": "spoolman", "requires": {"variables": [
         {"name": "SPOOLMAN_SERVER", "required": True},
     ]}}
 
     with pytest.raises(packages.MissingSettingError):
-        user_vars.refuse_missing_settings(manifest, {"SPOOLMAN_SERVER": "   "})
+        required_settings.refuse_missing_settings(manifest, {"SPOOLMAN_SERVER": "   "})

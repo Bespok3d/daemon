@@ -57,6 +57,23 @@ def test_install_is_refused_when_a_required_setting_arrived_empty(
     assert refused.value.missing == ["SPOOLMAN_SERVER"]
 
 
+def test_install_is_refused_when_a_setting_required_only_in_the_settings_list_has_no_value(
+    tmp_path: Path, monkeypatch: MP,
+) -> None:
+    plugin_root = tmp_path / "plugins"
+    monkeypatch.setattr(packages, "PLUGIN_ROOT", plugin_root)
+    manifest = {**_spoolman_manifest(), "requires": {"variables": []},
+                "config": [{"key": "SPOOLMAN_SERVER", "type": "text", "required": True}]}
+    package_path = tmp_path / "spoolman.b3"
+    package_path.write_bytes(package_bytes(manifest, {"files/spoolman.tmpl": SPOOLMAN_TEMPLATE}))
+
+    with pytest.raises(packages.MissingSettingError) as refused:
+        packages.install(package_path, {}, user_vars={})
+
+    assert refused.value.missing == ["SPOOLMAN_SERVER"]
+    assert not (plugin_root / "spoolman").exists()
+
+
 def test_a_refused_install_leaves_nothing_on_the_printer(
     tmp_path: Path, monkeypatch: MP,
 ) -> None:

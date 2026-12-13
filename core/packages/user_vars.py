@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """User variables: rendering to text, validation, the $VAR expander, persistence, the per-plugin
-venv var, and the required-variable check.
+venv var, and the manifest defaults. The required-setting check is in required_settings.
 
 A plugin's install templates and commands interpolate `$NAME` values the user supplied at install
 time. These are persisted next to the plugin so reconfigure, update, and recover can re-expand them.
@@ -13,14 +13,13 @@ from pathlib import Path
 from typing import cast
 
 from .. import python_env
-from .errors import MissingSettingError
 from .plugin_dir import contained_plugin_dir
 
 # The comma is allowed for list-valued config (e.g. NOTIFY_EVENTS="complete,error,cancelled"). It is
 # safe in the shell-interpolated `install.start` commands: a bare comma is not a metacharacter, and
 # brace expansion (its only special use) needs `{`/`}`, which this allowlist already blocks.
 # An empty value matches: whether a blank is allowed is the manifest's call
-# (refuse_missing_settings).
+# (required_settings.refuse_missing_settings).
 _SAFE_VAR_RE = re.compile(r'[A-Za-z0-9 .,\-:/_@]*')
 _SAFE_VAR_ALLOWED = "letters, numbers, spaces, and . , - : / _ @"
 
@@ -97,7 +96,7 @@ def declared_variables(manifest: dict) -> list[dict]:
     return cast(list[dict], manifest.get("requires", {}).get("variables", []))
 
 
-def _user_setting_fields(manifest: dict) -> list[dict]:
+def user_setting_fields(manifest: dict) -> list[dict]:
     return cast(list[dict], manifest.get("config") or [])
 
 
@@ -105,7 +104,7 @@ def _user_setting_defaults(manifest: dict) -> dict[str, str]:
     # A required setting's default counts like any other: the app's form starts from it, so an op
     # with no form gets the same value. Only a required setting with no default is refused.
     return {field["key"]: setting_as_text(field["default"])
-            for field in _user_setting_fields(manifest)
+            for field in user_setting_fields(manifest)
             if "key" in field and "default" in field}
 
 
@@ -126,18 +125,3 @@ def with_declared_defaults(manifest: dict, supplied: dict[str, str]) -> dict[str
     variable_defaults = {spec["name"]: setting_as_text(spec["default"])
                          for spec in declared_variables(manifest) if "default" in spec}
     return {**setting_defaults, **variable_defaults, **supplied}
-
-
-def missing_required_vars(manifest: dict, available: dict[str, str]) -> list[str]:
-    specs = declared_variables(manifest)
-    return [spec["name"] for spec in specs
-            if spec.get("required") and not available.get(spec["name"], "").strip()]
-
-
-def refuse_missing_settings(manifest: dict, available: dict[str, str]) -> None:
-    """Refuse the op when a required setting has no value, BEFORE anything is written. The install
-    would otherwise succeed and hand Klipper a config line reading `$SPOOLMAN_SERVER`, which halts
-    the firmware until the printer's own recovery peels the plugin back off."""
-    missing = missing_required_vars(manifest, available)
-    if missing:
-        raise MissingSettingError(manifest["name"], missing)
