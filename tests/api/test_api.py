@@ -32,6 +32,13 @@ class _MockAdapter:
     def paths(self) -> dict[str, str]:
         return {}
 
+
+class _LayoutAdapter:
+    LAYOUT_ROOT = "/userdata/bespok3d"
+
+    def paths(self) -> dict[str, str]:
+        return {"BESPOK3D": self.LAYOUT_ROOT}
+
 TEST_TOKEN = "test-bearer-token-1234"
 
 
@@ -439,6 +446,31 @@ async def test_install_route_takes_a_number_or_a_toggle_as_a_setting(
     }
 
 
+async def test_install_route_keeps_the_layout_over_a_setting_of_the_same_name(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A layout variable names a real place on the printer: a client sending a setting by that name
+    must not move where the plugin's files go."""
+    vars_installed: dict[str, str] = {}
+
+    def record_vars(
+        _path: Path, all_vars: dict[str, str], user_vars: dict[str, str] | None = None,
+        on_phase: object = None,
+    ) -> tuple[str, list]:
+        vars_installed.update(all_vars)
+        return "test-plugin", []
+
+    monkeypatch.setattr(jinni_client.dispatch, "get_jinni", _LayoutAdapter)
+    monkeypatch.setattr(packages, "install", record_vars)
+    response = await client.post(
+        "/plugins/install",
+        files={"file": ("plugin.b3", _minimal_b3(), "application/octet-stream")},
+        data={"vars_json": json.dumps({"BESPOK3D": "/elsewhere"})},
+    )
+    assert response.status_code == 200
+    assert vars_installed["BESPOK3D"] == _LayoutAdapter.LAYOUT_ROOT
+
+
 async def test_reconfigure_route_takes_a_number_as_a_setting(
     client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -683,7 +715,7 @@ async def test_install_batch_route_reports_a_plugin_left_out_alongside_the_ones_
             {"plugin_id": "camera", "ok": True, "skipped": False, "reason": "", "log": []},
             {
                 "plugin_id": "force-bed-mesh-adaptive", "ok": False, "skipped": True,
-                "reason": "Conflicts with installed plugin(s): force-bed-mesh", "log": [],
+                "reason": "Conflicts with: force-bed-mesh", "log": [],
             },
         ]
 
@@ -702,7 +734,7 @@ async def test_install_batch_route_reports_a_plugin_left_out_alongside_the_ones_
     assert [(entry["plugin_id"], entry["skipped"]) for entry in results] == [
         ("camera", False), ("force-bed-mesh-adaptive", True),
     ]
-    assert results[1]["reason"] == "Conflicts with installed plugin(s): force-bed-mesh"
+    assert results[1]["reason"] == "Conflicts with: force-bed-mesh"
 
 
 async def test_uninstall_route_returns_ok(

@@ -17,14 +17,14 @@ from ...safety.attribution import AttributionIndex, Placement
 from ...safety.attribution import build_index as build_attribution_index
 from ..baked_deps import baked_top_level_names
 from ..manifest import installed_manifest_dirs, readable_manifest
-from ..user_vars import expand, load_user_vars
+from ..user_vars import expand, load_user_vars, with_layout_winning
 
 
 def _plugin_placement(plugin_dir: Path, manifest: dict, vars: dict[str, str],
                       facts: dict[str, str]) -> Placement:
     """What one installed plugin put on the system, as data for the attribution brain. Resolved with
     the live facts, so a variant-placed file is attributed to the variant that placed it."""
-    full_vars = {**vars, **load_user_vars(plugin_dir)}
+    full_vars = with_layout_winning(vars, load_user_vars(plugin_dir))
     ops = normalize_install(manifest.get("install", {}), facts)
     destinations = [expand(link["to"], full_vars) for link in ops["symlinks"]]
     modules = [import_name(name) for name in baked_top_level_names(plugin_dir)]

@@ -48,8 +48,10 @@ def _own_dir_pattern(plugin_id: str) -> re.Pattern[str]:
 
 def _is_web_interface_link(plugin_id: str, runtime_user: str, target: str) -> bool:
     """A web interface is served from a folder named after the plugin in the home folder of the
-    user the printer's services run as: only that one name is covered."""
-    return bool(runtime_user) and target == f"/home/{runtime_user}/{plugin_id}"
+    user the printer's services run as: only that one name is covered, written out or through the
+    layout's `$RUNTIME_USER`, which a setting can never override."""
+    named_folders = {f"/home/{runtime_user}/{plugin_id}", f"/home/$RUNTIME_USER/{plugin_id}"}
+    return bool(runtime_user) and target in named_folders
 
 
 def _link_permission(plugin_id: str, runtime_user: str, link: dict) -> str | None:

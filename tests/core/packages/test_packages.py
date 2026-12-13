@@ -1948,7 +1948,7 @@ _VALID_BUT_FOR_THE_NAME = {
 
 
 _UNNAMED = "it does not name its plugin"
-_UNSORTABLE = "its lists of services, dependencies or conflicts cannot be read"
+_UNSORTABLE = "its lists of services, dependencies or conflicts are malformed"
 
 
 @pytest.mark.parametrize(("broken_manifest", "cause"), [
@@ -1978,7 +1978,7 @@ def test_install_batch_installs_the_rest_when_a_package_cannot_be_named_or_sorte
 
     assert rows["camera"]["ok"] is True
     assert rows["broken"]["ok"] is False
-    assert rows["broken"]["reason"] == f"package could not be read: {cause}"
+    assert rows["broken"]["reason"] == f"package cannot be installed: {cause}"
 
 
 def test_install_batch_leaves_out_only_the_plugin_whose_setting_is_unusable(tmp_path: Path, monkeypatch: MP) -> None:  # noqa: E501

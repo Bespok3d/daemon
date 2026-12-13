@@ -107,4 +107,17 @@ def test_every_unmet_class_is_named_once() -> None:
 
     sentence = runas_refusal("octoeverywhere", manifest, KLIPPER_HOST_FLAGS) or ""
 
-    assert '"nobody", "web" user' in sentence
+    assert 'run services as the "nobody" and "web" users' in sentence
+
+
+def test_three_unmet_classes_read_as_a_list() -> None:
+    manifest = _service_manifest("octoeverywhere", "web")
+    manifest["install"]["service"] += [
+        {"name": "two", "command": "/opt/two", "runas": "nobody"},
+        {"name": "three", "command": "/opt/three", "runas": "daemon"},
+    ]
+
+    sentence = runas_refusal("octoeverywhere", manifest, KLIPPER_HOST_FLAGS) or ""
+
+    assert 'as the "daemon", "nobody" and "web" users' in sentence
+    assert "may add them." in sentence

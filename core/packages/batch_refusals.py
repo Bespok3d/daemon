@@ -36,7 +36,7 @@ def _conflict_reason(plugin_root: Path, manifest: dict, accepted: list[dict]) ->
     excluded = installed_conflicts(plugin_root, plugin_id, manifest)
     clashes = sorted({*excluded, *within, *same_destination})
 
-    return f"Conflicts with installed plugin(s): {', '.join(clashes)}" if clashes else None
+    return f"Conflicts with: {', '.join(clashes)}" if clashes else None
 
 
 def _requirement_reason(plugin_root: Path, manifest: dict, specs: list[Spec]) -> str | None:

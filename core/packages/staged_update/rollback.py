@@ -15,9 +15,10 @@ from pathlib import Path
 from ...results import item, phase
 from ..deactivation import deactivate_plugin
 from ..manifest import readable_manifest
+from ..placement_vars import placement_vars
 from ..recovery import ServiceLedger, recover_one
 from ..switched_off_marker import DEACTIVATED_MARKER
-from ..user_vars import load_user_vars, with_plugin_venv
+from ..user_vars import load_user_vars
 from .staging import drop_rolled_back, holds_replaced_version, put_back_replaced
 
 _ROLLED_BACK = "the update did not finish, so the installed version was put back"
@@ -49,7 +50,7 @@ def _switch_off_new_version(plugin_dir: Path, base_vars: dict[str, str]) -> None
     unfinished, and switching off again only undoes what is still there."""
     if not plugin_dir.is_dir():
         return
-    new_vars = with_plugin_venv({**base_vars, **load_user_vars(plugin_dir)}, plugin_dir.name)
+    new_vars = placement_vars(base_vars, load_user_vars(plugin_dir), plugin_dir.name)
     deactivate_plugin(plugin_dir, new_vars, _ROLLED_BACK)
 
 

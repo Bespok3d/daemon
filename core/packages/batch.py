@@ -55,7 +55,12 @@ def _take_turn(
 
 
 def _unreadable_rows(plan: BatchPlan, progress: BatchProgress) -> list[dict]:
-    rows = [failed_result(plugin_id, reason, []) for plugin_id, reason in plan.unreadable.items()]
+    """A row for each upload the batch cannot use, named after the file the app uploaded: the
+    plugin the user picked, since the package itself cannot say its name."""
+    rows = [
+        failed_result(package_path.stem, reason, [])
+        for package_path, reason in plan.unreadable.items()
+    ]
     for unreadable_row in rows:
         progress.outcome(unreadable_row)
 

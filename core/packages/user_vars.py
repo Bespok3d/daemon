@@ -65,6 +65,14 @@ def expand(template: str, vars: dict[str, str]) -> str:
     return expanded
 
 
+def with_layout_winning(layout: dict[str, str], settings: dict[str, str]) -> dict[str, str]:
+    """The expansion table for a plugin: its settings, with the printer's layout over them.
+
+    The layout says where the printer keeps its files, and a setting is something a client sent. A
+    setting named like a layout variable would move where files are written, so the layout wins."""
+    return {**settings, **layout}
+
+
 def persist_user_vars(plugin_dir: Path, user_vars: dict[str, str]) -> None:
     if not user_vars:
         return

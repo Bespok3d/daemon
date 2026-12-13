@@ -41,7 +41,7 @@ def unreadable_install_refusal(plugin_id: str, manifest: dict) -> str | None:
     if not has_unreadable_install(manifest):
         return None
     return (
-        f"{plugin_id} has an install list the printer cannot read, so it cannot be installed. "
+        f"{plugin_id} has a malformed install list, so it cannot be installed. "
         "Its maker needs to fix the plugin."
     )
 

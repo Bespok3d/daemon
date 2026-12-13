@@ -143,7 +143,34 @@ def test_plan_batch_keeps_the_good_package_when_a_sibling_file_is_unreadable(
     plan = batch_plan.plan_batch({}, [good_path, unreadable_path], {})
 
     assert "good-plugin" in plan.plugin_ids()
-    assert "corrupt-plugin" in plan.unreadable
+    assert unreadable_path in plan.unreadable
+
+
+def test_plan_batch_keeps_a_row_for_each_unreadable_upload_of_the_same_name(
+    tmp_path: Path,
+) -> None:
+    """Two uploads may carry the same file name in their own slots: each gets its own row."""
+    upload_paths = [tmp_path / slot / "corrupt-plugin.b3" for slot in ("0", "1")]
+    for upload_path in upload_paths:
+        upload_path.parent.mkdir()
+        upload_path.write_bytes(b"not a real package")
+
+    plan = batch_plan.plan_batch({}, upload_paths, {})
+
+    assert set(plan.unreadable) == set(upload_paths)
+
+
+def test_plan_batch_says_a_nameless_manifest_cannot_be_installed_not_that_it_could_not_be_read(
+    tmp_path: Path,
+) -> None:
+    nameless_path = tmp_path / "nameless-plugin.b3"
+    nameless_path.write_bytes(package_bytes({"version": "0.1.0", "install": INSTALL_STUB}, {}))
+
+    plan = batch_plan.plan_batch({}, [nameless_path], {})
+
+    assert plan.unreadable == {
+        nameless_path: "package cannot be installed: it does not name its plugin",
+    }
 
 
 def test_plan_batch_refuses_only_the_plugin_with_an_unsafe_setting(tmp_path: Path) -> None:

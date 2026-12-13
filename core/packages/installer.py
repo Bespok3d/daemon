@@ -26,6 +26,7 @@ from .pair_guard import guard_compatible_pair
 from .patch_ownership import ownership_phases
 from .patches import apply_patches
 from .placement import apply_modes, create_dirs, create_symlinks
+from .placement_vars import placement_vars
 from .python_deps import provision_deps_phases
 from .recovery import op_context, restart_phases
 from .services import generate_service_scripts
@@ -34,7 +35,7 @@ from .staged_update.staging import dropped_on_refusal
 from .staged_update.update_outcome import finalized, kept_or_undone, restarted_put_back
 from .start_commands import run_plugin_start_commands
 from .templates import render_templates
-from .user_vars import persist_user_vars, with_declared_defaults, with_plugin_venv
+from .user_vars import persist_user_vars, with_declared_defaults
 
 PhaseListener = Callable[[dict], None]
 
@@ -115,7 +116,7 @@ def run_install(
     plugin_id: str = manifest["name"]
     with dropped_on_refusal(staged.staged_dir):
         settings = with_declared_defaults(manifest, user_vars or {})
-        full_vars = with_plugin_venv({**vars, **settings}, plugin_id)
+        full_vars = placement_vars(vars, settings, plugin_id)
         refuse_staged(plugin_root, staged, full_vars)
         retired = put_in_place(staged, vars, full_vars)
 

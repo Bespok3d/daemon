@@ -17,15 +17,11 @@ from .errors import MissingSettingError
 from .file_drift import refuse_changed_package
 from .installer import PhaseListener, apply_install_deferred
 from .integrity import IntegrityError
+from .placement_vars import placement_vars
 from .staged_update.staged_install import put_in_place
 from .staged_update.staging import dropped_on_refusal
 from .staged_update.update_outcome import finalized, kept_or_undone
-from .user_vars import (
-    persist_user_vars,
-    refuse_missing_settings,
-    with_declared_defaults,
-    with_plugin_venv,
-)
+from .user_vars import persist_user_vars, refuse_missing_settings, with_declared_defaults
 
 
 def _refused_while_staged(staged: StagedPackage, full_vars: dict[str, str]) -> str | None:
@@ -67,7 +63,7 @@ def apply_one(
     staged = unpack_package(plugin_root, package_path)
     plugin_id, plugin_dir = staged.manifest["name"], staged.plugin_dir
     settings = with_declared_defaults(staged.manifest, user_vars)
-    full_vars = with_plugin_venv({**base_vars, **settings}, plugin_id)
+    full_vars = placement_vars(base_vars, settings, plugin_id)
     extract = phase("extract", "Unpack", [item(f"Extracted {staged.file_count} files", ok=True)])
     notify(extract)
     retired = _swapped_in(staged, base_vars, full_vars)

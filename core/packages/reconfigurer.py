@@ -14,18 +14,14 @@ from ..intent import normalize_install
 from ..safety import OperationKind
 from .manifest import manifest_at
 from .ownership import fix_ownership
+from .placement_vars import placement_vars
 from .plugin_dir import contained_plugin_dir
 from .print_guard import guard_no_print_during_restart
 from .recovery import op_context, restart_phases
 from .staged_update.staging import refuse_while_cut_off
 from .start_commands import run_plugin_start_commands
 from .templates import render_templates
-from .user_vars import (
-    persist_user_vars,
-    refuse_missing_settings,
-    with_declared_defaults,
-    with_plugin_venv,
-)
+from .user_vars import persist_user_vars, refuse_missing_settings, with_declared_defaults
 
 
 def run_reconfigure(
@@ -47,7 +43,7 @@ def run_reconfigure(
     guard_no_print_during_restart(manifest)
 
     settings = with_declared_defaults(manifest, user_vars)
-    full_vars = with_plugin_venv({**vars, **settings}, plugin_id)
+    full_vars = placement_vars(vars, settings, plugin_id)
     refuse_missing_settings(manifest, full_vars)
     install_spec = normalize_install(manifest.get("install", {}), jinni_client.variant_facts())
     persist_user_vars(plugin_dir, settings)

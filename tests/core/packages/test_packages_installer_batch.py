@@ -24,3 +24,18 @@ def test_refused_packages_refuses_the_later_pick_of_a_conflicting_pair(tmp_path:
     assert "display-alpha" not in refused
     assert "display-beta" in refused
     assert "display-alpha" in refused["display-beta"]
+
+
+def test_a_conflict_with_a_plugin_picked_in_the_same_call_does_not_call_it_installed(
+    tmp_path: Path,
+) -> None:
+    display_alpha = {"name": "display-alpha", "conflicts": []}
+    display_beta = {"name": "display-beta", "conflicts": ["display-alpha"]}
+    picked_in_order = [
+        (Path("display-alpha.b3"), display_alpha),
+        (Path("display-beta.b3"), display_beta),
+    ]
+
+    refused = refused_packages(tmp_path, picked_in_order, already_refused={}, printer_flags=set())
+
+    assert refused["display-beta"] == "Conflicts with: display-alpha"

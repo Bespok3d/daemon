@@ -25,7 +25,7 @@ from .baseline import kept_original, stock_copies, unix_line_bytes
 from .live_original import original_of_the_live_file
 from .manifest import readable_manifest
 from .patch_owners import kept_copies_of, owners_and_unreadable, patched_targets
-from .user_vars import load_user_vars
+from .user_vars import load_user_vars, with_layout_winning
 from .wiring_record import forget_written_file
 
 LIVE_FILE = "the live file"
@@ -96,7 +96,7 @@ def commit_patch_handover(plugin_dir: Path, vars: dict[str, str]) -> None:
     manifest = readable_manifest(plugin_dir)
     if manifest is None:
         return
-    full_vars = {**vars, **load_user_vars(plugin_dir)}
+    full_vars = with_layout_winning(vars, load_user_vars(plugin_dir))
     ops = normalize_install(manifest.get("install", {}), jinni_client.variant_facts())
     for target in patched_targets(ops["patches"], full_vars):
         _hand_one_file_over(plugin_dir, target, full_vars)

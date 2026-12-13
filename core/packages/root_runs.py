@@ -34,7 +34,7 @@ from pathlib import Path
 
 from ..results import item
 from .runas_refusal import runs_as_root
-from .user_vars import expand, load_user_vars, with_declared_defaults
+from .user_vars import expand, load_user_vars, with_declared_defaults, with_layout_winning
 from .wiring_record import recorded_links
 
 INIT_D_FOLDER = "init.d"
@@ -70,7 +70,7 @@ def _root_runs_with_settings(
     registered = {posixpath.normpath(expand(path, vars)) for path in boot_registrations}
     wired = {link for link in recorded_links(plugin_dir)
              if posixpath.normpath(link) not in registered}
-    return root_runs_plugin_files(manifest, {**vars, **settings}, wired)
+    return root_runs_plugin_files(manifest, with_layout_winning(vars, settings), wired)
 
 
 def root_runs_plugin_files(manifest: dict, vars: dict[str, str], wired_links: set[str]) -> bool:

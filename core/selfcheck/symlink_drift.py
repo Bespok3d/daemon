@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from ..autostart import autostart_additions, kmodule_ops, service_ops
-from ..packages.user_vars import expand, load_user_vars
+from ..packages.user_vars import expand, load_user_vars, with_layout_winning
 
 ISSUE_MISSING = "missing"
 ISSUE_NOT_A_SYMLINK = "not_a_symlink"
@@ -94,7 +94,7 @@ def plugin_drift(plugin_dir: Path, vars: dict[str, str]) -> dict[str, Any] | Non
     manifest = _declared_manifest(manifest_path)
     if manifest is None:
         return None
-    full_vars = {**vars, **load_user_vars(plugin_dir)}
+    full_vars = with_layout_winning(vars, load_user_vars(plugin_dir))
     classified = [_classify_symlink(plugin_dir, link, full_vars)
                   for link in expected_links(manifest)]
     symlink_issues = [issue for issue in classified if issue is not None]

@@ -18,7 +18,7 @@ from .placement import remove_plugin_symlinks
 from .plugin_venv import remove_plugin_venv
 from .python_deps import remove_plugin_site_links
 from .switched_off_marker import DEACTIVATED_MARKER, RECOVERY_FAILURE_MARKER
-from .user_vars import expand, load_user_vars
+from .user_vars import expand, load_user_vars, with_layout_winning
 
 _KMODULE_LOAD_PHASE = "kmodule-load"
 
@@ -61,7 +61,7 @@ def neutralize_plugin(plugin_dir: Path, vars: dict[str, str]) -> None:
     """Stop a plugin affecting the system: drop its symlinks, restore patched files, remove its
     linked libs and venv. Files in the plugin dir stay, so recover/reactivate can rebuild it."""
     manifest = manifest_at(plugin_dir)
-    full_vars = {**vars, **load_user_vars(plugin_dir)}
+    full_vars = with_layout_winning(vars, load_user_vars(plugin_dir))
     ops = normalize_install(manifest.get("install", {}), jinni_client.variant_facts())
     run_stop_commands(ops["stops"] + manifest.get("stop", []), full_vars)
     remove_plugin_symlinks(ops["symlinks"], plugin_dir, full_vars)

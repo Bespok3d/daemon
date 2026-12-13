@@ -32,7 +32,7 @@ class BatchPlan:
     specs: list[Spec]
     vars_by_id: dict[str, dict[str, str]]
     refused: dict[str, str] = field(default_factory=dict)
-    unreadable: dict[str, str] = field(default_factory=dict)
+    unreadable: dict[Path, str] = field(default_factory=dict)
 
     def plugin_ids(self) -> frozenset[str]:
         return frozenset(manifest["name"] for _, manifest in self.specs)
@@ -51,19 +51,25 @@ class BatchPlan:
         }
 
 
-def _readable_packages(package_paths: list[Path]) -> tuple[dict[Path, dict], dict[str, str]]:
-    """The manifest of every package the daemon can read, and the sentence shown for each one it
-    cannot. A file that is not a package the daemon can open costs only itself: uploading it
+class _UnusableManifestError(ValueError):
+    """The package was read, but its manifest cannot be used to name or sort the plugin."""
+
+
+def _readable_packages(package_paths: list[Path]) -> tuple[dict[Path, dict], dict[Path, str]]:
+    """The manifest of every package the daemon can use, and the sentence shown for each one it
+    cannot. A file that is not a package the daemon can use costs only itself: uploading it
     alongside five good plugins still installs those five, exactly as picking them one at a time
-    would have. The plugin is named after the file the app uploaded, since a package that cannot be
-    read cannot say its own name."""
+    would have. Each one is kept under its own upload, since two uploads may carry the same file
+    name and a package that cannot be read cannot say its own name."""
     manifests: dict[Path, dict] = {}
-    unreadable: dict[str, str] = {}
+    unreadable: dict[Path, str] = {}
     for package_path in package_paths:
         try:
             manifests[package_path] = _sortable_manifest(package_path)
+        except _UnusableManifestError as unusable:
+            unreadable[package_path] = f"package cannot be installed: {unusable}"
         except Exception as broken:  # noqa: BLE001 - an unreadable file costs only itself
-            unreadable[package_path.stem] = f"package could not be read: {broken}"
+            unreadable[package_path] = f"package could not be read: {broken}"
 
     return manifests, unreadable
 
@@ -74,9 +80,10 @@ def _sortable_manifest(package_path: Path) -> dict:
     before any one package is judged."""
     manifest = read_manifest(package_path)
     if not isinstance(manifest, dict) or not isinstance(manifest.get("name"), str):
-        raise ValueError("it does not name its plugin")
+        raise _UnusableManifestError("it does not name its plugin")
     if has_malformed_relations(manifest):
-        raise ValueError("its lists of services, dependencies or conflicts cannot be read")
+        raise _UnusableManifestError(
+            "its lists of services, dependencies or conflicts are malformed")
     return manifest
 
 

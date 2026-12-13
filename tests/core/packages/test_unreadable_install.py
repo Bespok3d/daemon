@@ -16,7 +16,7 @@ from core.packages.batch_refusals import refused_packages
 from core.packages.errors import PlacementError
 from tests.package_fixtures import package_bytes
 
-PLAIN_REFUSAL = "has an install list the printer cannot read, so it cannot be installed"
+PLAIN_REFUSAL = "has a malformed install list, so it cannot be installed"
 
 BROKEN_VARIANT_LISTS = [
     "files/bin/curl",
@@ -111,7 +111,7 @@ def test_a_broken_variant_list_on_the_printer_does_not_crash_another_plugins_che
 
     refused = refused_packages(plugin_root, picked, {}, printer_flags=set())
 
-    assert refused == {"wget-a": "Conflicts with installed plugin(s): curl-old"}
+    assert refused == {"wget-a": "Conflicts with: curl-old"}
 
 
 @pytest.mark.parametrize("malformed", MALFORMED_SECTIONS)

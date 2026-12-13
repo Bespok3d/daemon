@@ -19,9 +19,10 @@ from .file_drift import verifiable_files
 from .integrity import CHECKSUM_MISMATCH, ESCAPING_MEMBER, UNDECLARED_MEMBER, IntegrityError
 from .members import lands_inside, walks_only_down
 from .ownership import fix_ownership
+from .placement_vars import placement_vars
 from .print_guard import guard_no_print
 from .unpacked_size import refuse_package_that_does_not_fit
-from .user_vars import load_user_vars, with_plugin_venv
+from .user_vars import load_user_vars
 
 
 def restore_files(
@@ -36,7 +37,7 @@ def restore_files(
         # every member to hash it.
         refuse_package_that_does_not_fit(restore_zip, plugin_dir, members)
         _refuse_unsigned_members(restore_zip, plugin_dir, members, installed_manifest)
-        plugin_vars = with_plugin_venv({**vars, **load_user_vars(plugin_dir)}, plugin_dir.name)
+        plugin_vars = placement_vars(vars, load_user_vars(plugin_dir), plugin_dir.name)
         _write_owned_by_runtime_user(
             restore_zip, plugin_dir, members, installed_manifest, plugin_vars,
         )

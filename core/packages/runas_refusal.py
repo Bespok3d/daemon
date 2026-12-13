@@ -39,8 +39,13 @@ def runas_refusal(plugin_id: str, manifest: dict, printer_flags: set[str]) -> st
     })
     if not unmet:
         return None
-    named = ", ".join(f'"{runas_class}"' for runas_class in unmet)
+    if len(unmet) == 1:
+        return (
+            f'{plugin_id} needs to run a service as the "{unmet[0]}" user, which this printer does '
+            "not offer. An update of the printer's adapter may add it."
+        )
+    named = ", ".join(f'"{runas_class}"' for runas_class in unmet[:-1])
     return (
-        f"{plugin_id} needs to run a service as the {named} user, which this printer does not "
-        "offer. An update of the printer's adapter may add it."
+        f'{plugin_id} needs to run services as the {named} and "{unmet[-1]}" users, which this '
+        "printer does not offer. An update of the printer's adapter may add them."
     )

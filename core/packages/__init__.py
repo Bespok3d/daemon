@@ -73,6 +73,7 @@ from .user_vars import (
     load_user_vars,  # noqa: F401  re-export for api.routes
     user_vars_as_text,  # noqa: F401  re-export for api.routes
     validate_user_vars,  # noqa: F401  re-export for api.routes
+    with_layout_winning,  # noqa: F401  re-export for api.routes
 )
 
 PLUGIN_ROOT = DATA_ROOT / "usr/local/plugins"

@@ -46,7 +46,7 @@ printer or Bespok3d service. A plugin with an older-format entry no permission c
 printer files, is refused before anything is written, and so is one whose settings could change
 those entries. A plugin already on the printer is never switched off by this.
 
-A plugin whose install list the printer cannot read, such as a broken list of printer-specific
+A plugin whose install list is malformed, such as a broken list of printer-specific
 versions of its files or a section that is not a list, is now refused in plain words before anything
 is written, instead of failing with an error. Installed together with other plugins, only it and the
 plugins that need it are left out.
@@ -56,8 +56,19 @@ sample from the published contract package, instead of a copy kept in this repo 
 app.
 
 A package picked with others whose manifest does not name its plugin, or whose lists of services,
-dependencies or conflicts are not lists the printer can read, is now left out as a package that
-could not be read, and the rest still install. Before, it could stop the whole pick.
+dependencies or conflicts are malformed, is now left out with a message saying it cannot be
+installed, and the rest still install. Before, it could stop the whole pick. Two uploads with the
+same file name that cannot be read each get their own line in the results.
+
+A setting sent by the app can no longer change a printer path, such as where the printer keeps its
+config. The printer's own paths always win.
+
+A plugin may now link its web interface into the printer user's home folder through
+`$RUNTIME_USER`, so it installs on printers whose user is not `lava`.
+
+When plugins picked together conflict, the message no longer calls a plugin from the same pick
+installed. A plugin that needs several users the printer does not offer is now told so in correct
+plural words.
 
 The daemon's README and contributing guide now link to the Bespok3d Discord, where Botspok3d
 answers questions about the docs.

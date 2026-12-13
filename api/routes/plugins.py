@@ -31,7 +31,7 @@ router = APIRouter()
 )
 async def reconfigure_plugin(plugin_id: str, supplied_vars: dict[str, object]) -> ReconfigureResponse:  # noqa: E501
     user_vars = packages.user_vars_as_text(supplied_vars)
-    all_vars = {**jinni_client.paths(), **user_vars}
+    all_vars = packages.with_layout_winning(jinni_client.paths(), user_vars)
     try:
         packages.validate_user_vars(user_vars)
         result_id, log = await asyncio.to_thread(packages.reconfigure, plugin_id, all_vars, user_vars)  # noqa: E501

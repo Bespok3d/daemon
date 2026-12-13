@@ -34,14 +34,14 @@ from .recovery import restart_services
 from .settle_originals import settle_kept_originals_before_removal
 from .staged_update.cut_off_removal import refuse_removal_while_cut_off
 from .staged_update.staging import refuse_while_cut_off
-from .user_vars import expand, load_user_vars
+from .user_vars import expand, load_user_vars, with_layout_winning
 
 _log = logging.getLogger(__name__)
 
 
 def _uninstall_from_manifest(plugin_dir: Path, manifest: dict, vars: dict[str, str]) -> None:
     install_spec = normalize_install(manifest.get("install", {}), jinni_client.variant_facts())
-    full_vars = {**vars, **load_user_vars(plugin_dir)}
+    full_vars = with_layout_winning(vars, load_user_vars(plugin_dir))
     # After a firmware update the kept copies are the old firmware's files: never write those back.
     # First, so a printer that cannot be read stops the removal before anything is taken off.
     settle_kept_originals_before_removal(plugin_dir, manifest, full_vars)

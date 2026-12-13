@@ -19,15 +19,14 @@ import shutil
 from pathlib import Path
 
 from .. import jinni_client
-from ..intent import normalize_install
 from .baseline import kept_original, stock_copies, unix_line_bytes, without_patches
 from .manifest import readable_manifest
 from .patch_owners import fragments_by_target
-from .user_vars import expand, load_user_vars, missing_required_vars, with_declared_defaults
+from .setting_named_paths import refuse_files_named_by_a_missing_setting
+from .user_vars import load_user_vars, with_declared_defaults, with_layout_winning
 from .wiring_record import forget_written_file, written_files
 
 COPIES_REMOVED_UNCHECKED = "its saved printer files could not be checked and were removed"
-_SETTING_PROBE = "a value no setting holds"
 
 
 def settle_before_switch_off(plugin_dir: Path, vars: dict[str, str], reason: str) -> str:
@@ -61,9 +60,11 @@ def settle_kept_originals(plugin_dir: Path, manifest: dict, vars: dict[str, str]
     them back next never writes an older firmware's file. Raises when they cannot be checked."""
     if not _holds_kept_copies(plugin_dir):
         return
-    settings = {**vars, **with_declared_defaults(manifest, load_user_vars(plugin_dir))}
+    settings = with_layout_winning(
+        vars, with_declared_defaults(manifest, load_user_vars(plugin_dir)),
+    )
     facts = jinni_client.variant_facts()
-    _refuse_files_named_by_a_missing_setting(manifest, settings, facts)
+    refuse_files_named_by_a_missing_setting(manifest, settings, facts)
     _settle_each_target(plugin_dir, manifest, settings, facts)
 
 
@@ -74,7 +75,9 @@ def settle_kept_originals_before_removal(plugin_dir: Path, manifest: dict,
     settled. Raises when the printer's files cannot be read."""
     if not _holds_kept_copies(plugin_dir):
         return
-    settings = {**vars, **with_declared_defaults(manifest, load_user_vars(plugin_dir))}
+    settings = with_layout_winning(
+        vars, with_declared_defaults(manifest, load_user_vars(plugin_dir)),
+    )
     _settle_each_target(plugin_dir, manifest, settings, jinni_client.variant_facts())
 
 
@@ -96,26 +99,6 @@ def drop_kept_originals(plugin_dir: Path) -> None:
     shutil.rmtree(stock_copies(plugin_dir), ignore_errors=True)
     for target in written_files(plugin_dir):
         forget_written_file(plugin_dir, target)
-
-
-def _refuse_files_named_by_a_missing_setting(manifest: dict, settings: dict[str, str],
-                                             facts: dict[str, str]) -> None:
-    """A patched file whose path is built from a setting that has no value cannot be found, so its
-    copy cannot be checked. A reinstall would patch that copy, maybe an old firmware's file."""
-    templates = [patch_def["file"]
-                 for patch_def in normalize_install(manifest.get("install", {}), facts)["patches"]]
-    missing = missing_required_vars(manifest, settings)
-    naming = [name for name in missing if _names_setting(templates, settings, name)]
-    if naming:
-        raise ValueError(f"a patched file is named by a missing setting: {', '.join(naming)}")
-
-
-def _names_setting(templates: list[str], settings: dict[str, str], setting_name: str) -> bool:
-    """Whether the setting's value ends up in a path. Expanding with and without a value for it
-    tells, where a plain text search would also match a longer setting's name it is the start of."""
-    with_the_setting = {**settings, setting_name: _SETTING_PROBE}
-    return any(expand(template, with_the_setting) != expand(template, settings)
-               for template in templates)
 
 
 def _settle_one(plugin_dir: Path, target: str, fragments: list[Path],

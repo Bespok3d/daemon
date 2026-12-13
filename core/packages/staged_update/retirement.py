@@ -11,7 +11,8 @@ from pathlib import Path
 from ... import jinni_client
 from ...intent import normalize_install
 from ..manifest import readable_manifest
-from ..user_vars import expand, load_user_vars, with_plugin_venv
+from ..placement_vars import placement_vars
+from ..user_vars import expand, load_user_vars
 from ..wiring_record import recorded_links
 
 
@@ -41,7 +42,7 @@ def planned_retirement(
     old_manifest = readable_manifest(plugin_dir)
     if old_manifest is None:
         return _links_only(plugin_dir)
-    old_vars = with_plugin_venv({**base_vars, **load_user_vars(plugin_dir)}, plugin_dir.name)
+    old_vars = placement_vars(base_vars, load_user_vars(plugin_dir), plugin_dir.name)
     try:
         old_ops = _install_ops(old_manifest)
         new_ops = _install_ops(new_manifest)

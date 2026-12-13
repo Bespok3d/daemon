@@ -57,7 +57,7 @@ async def install_plugin(
     vars_json: str = Form(""),
 ) -> InstallResponse:
     user_vars = packages.user_vars_as_text(json.loads(vars_json) if vars_json else {})
-    all_vars = {**jinni_client.paths(), **user_vars}
+    all_vars = packages.with_layout_winning(jinni_client.paths(), user_vars)
     tmp = tempfile.NamedTemporaryFile(suffix=".b3", delete=False)
     tmp_path = Path(tmp.name)
     tmp.write(await file.read())

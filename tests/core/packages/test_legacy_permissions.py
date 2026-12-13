@@ -60,6 +60,15 @@ def test_the_web_interface_link_follows_the_user_the_jinni_names() -> None:
     assert legacy_permissions(PLUGIN_ID, manifest, "") is None
 
 
+def test_the_web_interface_link_through_the_layout_user_needs_web_asset() -> None:
+    assert _needs({"symlinks": [_link(f"/home/$RUNTIME_USER/{PLUGIN_ID}")]}) == {"web-asset"}
+
+
+@pytest.mark.parametrize("target", ["/home/$RUNTIME_USER/other", "/home/$RUNTIME_USER/cam/x"])
+def test_another_folder_through_the_layout_user_is_not_covered(target: str) -> None:
+    assert _needs({"symlinks": [_link(target)]}) is None
+
+
 @pytest.mark.parametrize("script", ["s10bespok3d-daemon", "s05cam", "S65cam"])
 def test_a_boot_script_outside_the_service_tier_is_not_covered(script: str) -> None:
     assert _needs({"symlinks": [_link(f"$BESPOK3D/etc/init.d/autostart/{script}")]}) is None

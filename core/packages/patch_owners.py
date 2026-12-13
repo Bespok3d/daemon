@@ -13,7 +13,7 @@ from .. import jinni_client
 from ..intent import normalize_install
 from .baseline import kept_original, stock_copies
 from .manifest import installed_manifest_dirs, readable_manifest
-from .user_vars import expand, load_user_vars
+from .user_vars import expand, load_user_vars, with_layout_winning
 
 
 def fragments_by_target(plugin_dir: Path, manifest: dict, vars: dict[str, str],
@@ -21,7 +21,7 @@ def fragments_by_target(plugin_dir: Path, manifest: dict, vars: dict[str, str],
     """Each file this plugin patches, with the diffs it patches it with in the order it applies
     them."""
     ops = normalize_install(manifest.get("install", {}), facts)
-    full_vars = {**vars, **load_user_vars(plugin_dir)}
+    full_vars = with_layout_winning(vars, load_user_vars(plugin_dir))
     return {target: _diffs_for(plugin_dir, ops["patches"], target, full_vars)
             for target in patched_targets(ops["patches"], full_vars)}
 

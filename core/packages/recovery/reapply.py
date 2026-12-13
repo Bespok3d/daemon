@@ -33,13 +33,9 @@ from ..file_drift import changed_files
 from ..left_out import skipped_result
 from ..live_original import inside_a_recovery
 from ..patch_handover import commit_patch_handover
+from ..placement_vars import placement_vars
 from ..settle_originals import settle_before_switch_off
-from ..user_vars import (
-    load_user_vars,
-    missing_required_vars,
-    with_declared_defaults,
-    with_plugin_venv,
-)
+from ..user_vars import load_user_vars, missing_required_vars, with_declared_defaults
 
 # Same shape as installer.PhaseListener, declared here because importing installer at module top
 # would hit it half-loaded (it imports this package).
@@ -88,7 +84,7 @@ def recover_one(
 ) -> tuple[dict, list[str]]:
     plugin_id = plugin_dir.name
     settings = with_declared_defaults(manifest, load_user_vars(plugin_dir))
-    full_vars = with_plugin_venv({**vars, **settings}, plugin_id)
+    full_vars = placement_vars(vars, settings, plugin_id)
     precondition = _precondition_skip(plugin_dir, manifest, full_vars, services)
     if precondition is not None:
         return precondition
