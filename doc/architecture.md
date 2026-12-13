@@ -144,6 +144,9 @@ This split is intentional and stable.
   set, relayed verbatim), `/ws/install-progress`, `/ws/plugin-log`, `/ws/active-watch` (what the
   active watch found and did). They are authenticated by a token
   query parameter (the bearer middleware is HTTP-only) and relay only on change.
+- **Coded refusals** reach only an app that asks for them with the `X-Bespok3d-Coded-Refusals`
+  header. For any other caller, `PlainRefusalsMiddleware` (inside the bearer middleware) turns each
+  one in an HTTP body or websocket frame into its English sentence.
 
 Do not stream a command's result over a side channel, and do not poll for state that already has a feed.
 

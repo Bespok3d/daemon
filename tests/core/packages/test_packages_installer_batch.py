@@ -9,6 +9,7 @@ order, exactly as installing them one at a time would settle it.
 from pathlib import Path
 
 from core.packages.batch_refusals import refused_packages
+from tests.coded_refusals import decoded_refusal
 
 
 def test_refused_packages_refuses_the_later_pick_of_a_conflicting_pair(tmp_path: Path) -> None:
@@ -38,4 +39,4 @@ def test_a_conflict_with_a_plugin_picked_in_the_same_call_does_not_call_it_insta
 
     refused = refused_packages(tmp_path, picked_in_order, already_refused={}, printer_flags=set())
 
-    assert refused["display-beta"] == "Conflicts with: display-alpha"
+    assert decoded_refusal(refused["display-beta"])["message"] == "Conflicts with: display-alpha"

@@ -114,7 +114,8 @@ printer cannot read, a web interface module the printer cannot host or that has 
 user the printer cannot run a service as, a missing service, a conflict, a printer with no managed
 services or kernel modules, and a plugin left out or not updated because one it needs did not land)
 now carries a code and, where it has them, the names it is about, next to the English sentence, so
-the app can say it in the user's language. An app older than this shows the coded text as it is.
+the app can say it in the user's language. An app older than this still gets the English sentence
+alone, never the code.
 
 The daemon's README and contributing guide now link to the Bespok3d Discord, where Botspok3d
 answers questions about the docs.

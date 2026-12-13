@@ -8,7 +8,7 @@ from typing import cast
 
 import httpx
 import pytest
-from bespok3d_contract import REFUSAL_KIND_CONFLICT, coded_refusal
+from bespok3d_contract import CODED_REFUSALS_HEADER, REFUSAL_KIND_CONFLICT, coded_refusal
 from fastapi import HTTPException, WebSocket
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -77,7 +77,7 @@ def client() -> httpx.AsyncClient:
     return httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
         base_url="http://test",
-        headers={"Authorization": f"Bearer {TEST_TOKEN}"},
+        headers={"Authorization": f"Bearer {TEST_TOKEN}", CODED_REFUSALS_HEADER: "1"},
     )
 
 

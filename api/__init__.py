@@ -15,6 +15,7 @@ from core.printer_identity import ensure_printer_uuid
 from core.watch.settings import load_settings
 
 from .middleware import BearerTokenMiddleware
+from .plain_refusals import PlainRefusalsMiddleware
 from .routes import router
 from .routes.active_watch import watch_runner
 from .routes.refusals import refusal_detail
@@ -98,6 +99,8 @@ app = FastAPI(
     redoc_url=None if _on_printer else "/redoc",
     lifespan=lifespan,
 )
+# Added first, so it runs inside the token check and sees each route's response whole.
+app.add_middleware(PlainRefusalsMiddleware)
 app.add_middleware(BearerTokenMiddleware)
 app.include_router(router)
 

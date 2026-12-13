@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx
 import pytest
+from bespok3d_contract import CODED_REFUSALS_HEADER
 
 from api import app
 from api.routes import feeds as routes_feeds
@@ -40,7 +41,8 @@ pytestmark = pytest.mark.usefixtures("daemon_acl")
 @pytest.fixture
 def app_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test",
-                             headers={"Authorization": f"Bearer {ISSUED_TOKEN}"})
+                             headers={"Authorization": f"Bearer {ISSUED_TOKEN}",
+                                      CODED_REFUSALS_HEADER: "1"})
 
 
 def _refusing(monkeypatch: pytest.MonkeyPatch, operation: str, refusal: Exception) -> None:

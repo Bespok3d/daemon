@@ -54,6 +54,10 @@ sentence in the user's language and shows the English one only for a code it doe
 batch conflict and requirement reasons, a plugin left out because one it needs did not land, and the
 managed-service, service-user and kernel-module refusals in a phase row are coded the same way.
 
+Only an app that sends the `X-Bespok3d-Coded-Refusals` header (`CODED_REFUSALS_HEADER`) gets the
+coded text. An older app sends none, so `api/plain_refusals.py` swaps every coded refusal in its
+responses and feed frames for the English sentence alone, and it never shows the code.
+
 | Refused when | Error | Where | Runs |
 | --- | --- | --- | --- |
 | A print is running or paused and the op needs a blocked action | `BlockedActionError` | `print_guard.py` | before extraction |
