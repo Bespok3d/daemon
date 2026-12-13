@@ -19,7 +19,9 @@ Bespok3d tree) can carry it anywhere. A target that still does not name one abso
 land anywhere, so it counts too, and so does a link into, or at a folder above, a system folder or a
 Bespok3d folder root runs or reads: the boot scripts and web server settings under `$BESPOK3D/etc`,
 the programs, modules and Python environments, the daemon's own code in `$BESPOK3D/var/lib/daemon`,
-the access list in `auth`, the process numbers in `run`, `var/db` and `var/active-watch`.
+the access list in `auth`, the process numbers in `run`, the `var/db` and `var/active-watch`
+folders, and every plugin's folder in `usr/local/plugins` (a link there takes the place of a
+plugin's file, or of its manifest, which names what root starts).
 Every link the printer recorded wiring for the plugin is judged too, so a link an earlier setting
 aimed at a system folder still counts after a reconfigure. The plugin's own boot script
 registrations are left out of that record: their scripts are root's already.
@@ -45,7 +47,7 @@ LAYOUT_ROOT_FOLDERS = tuple(
     f"$BESPOK3D/{folder}"
     for folder in (
         "bin", "sbin", "etc", "lib", "venv", "venv-plugins", "var/lib/daemon", "auth", "run",
-        "var/db", "var/active-watch",
+        "var/db", "var/active-watch", "usr/local/plugins",
     )
 )
 LAYOUT_NAME_SIGN = "$"

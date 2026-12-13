@@ -7,9 +7,9 @@ plugin with none of them runs nothing as root.
 Before, a link into a system folder other than init.d (a udev rule, a program on root's path), a
 link a setting, a layout folder or `..` aimed there, a link at a folder above a system folder, a
 link left by an earlier setting, a link at or into a Bespok3d folder root runs or reads (its `etc`,
-`bin` and Python folders, the daemon's code) or the Bespok3d folder itself, and a `system-bin`
-program set in a variant were missed, so the runtime user kept files root reads or runs. A web
-interface module is served to the browser, so root runs none of it."""
+`bin` and Python folders, the daemon's code, any plugin's folder) or the Bespok3d folder itself,
+and a `system-bin` program set in a variant were missed, so the runtime user kept files root reads
+or runs. A web interface module is served to the browser, so root runs none of it."""
 
 import json
 from pathlib import Path
@@ -22,6 +22,7 @@ KLIPPER_SERVICE = {"name": "worker", "command": "/usr/bin/worker", "runas": "kli
 KLIPPER_ONLY = {"service": [KLIPPER_SERVICE]}
 U1_LAYOUT = {
     "BESPOK3D": "/userdata/bespok3d",
+    "BESPOK3D_PLUGINS": "/userdata/bespok3d/usr/local/plugins",
     "BESPOK3D_KLIPPER": "/oem/printer_data/config/bespok3d/klipper",
     "PRINTER_CFG": "/oem/printer_data/config/printer.cfg",
     "PYTHON_SITE_PACKAGES": "/usr/lib/python3.11/site-packages",
@@ -65,6 +66,9 @@ def _linking_to(target: str) -> dict:
     _linking_to("$BESPOK3D/run/worker.pid"),
     _linking_to("$BESPOK3D/var/db/x"),
     _linking_to("$BESPOK3D/var/active-watch/x"),
+    _linking_to("$BESPOK3D/usr/local/plugins/printer-guard/start.sh"),
+    _linking_to("$BESPOK3D_PLUGINS/x/manifest.json"),
+    _linking_to("$BESPOK3D/usr/local"),
     _linking_to("/var/db/dhcpcd/../../../venv/x.pth"),
     _linking_to("/home/lava/../lava/fluidd"),
     _linking_to("$BESPOK3D_KLIPPER/x/../a.cfg"),
@@ -89,6 +93,8 @@ def test_root_runs_the_files_of_a_plugin_a_setting_links_into_a_system_folder() 
     _linking_to("$BESPOK3D_KLIPPER/a.cfg"),
     _linking_to("$PRINTER_CFG"),
     _linking_to("$BESPOK3D/var/lib/worker/state.db"),
+    _linking_to("$BESPOK3D/usr/local/share/x"),
+    _linking_to("$BESPOK3D/usr/local/plugins-cache/x"),
     {"install": {"place": [{"class": "klipper-config", "src": "files/a.cfg"}], "start": []}},
     _linking_to("/home/lava/fluidd"),
     _linking_to("/etcetera/x"),
@@ -137,6 +143,14 @@ def test_the_plugins_own_boot_registration_does_not_count(tmp_path: Path) -> Non
         tmp_path, {"install": KLIPPER_ONLY}, U1_LAYOUT, registrations)
 
     assert not root_runs
+
+
+def test_a_link_wired_over_a_file_in_another_plugins_folder_still_counts(tmp_path: Path) -> None:
+    _record_links(tmp_path, ["/userdata/bespok3d/usr/local/plugins/printer-guard/start.sh"])
+
+    root_runs, _ = root_runs_installed_plugin(tmp_path, {"install": KLIPPER_ONLY}, U1_LAYOUT, set())
+
+    assert root_runs
 
 
 def test_unreadable_saved_settings_keep_the_plugin_for_root(tmp_path: Path) -> None:

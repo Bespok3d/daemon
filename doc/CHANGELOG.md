@@ -11,6 +11,8 @@ A plugin with a service that runs as root, a kernel module, a start or stop comm
 links into a system folder (a udev rule, for example, even through one of its settings), or a
 program for the printer's own command path now keeps all its files, and its data folders, owned by
 root.
+So does a plugin that links into any plugin's folder, its own included: the link takes the place of
+a plugin's file, or of its manifest, which names what root starts.
 Before, the Klipper user owned them, so anything running as that user could change a program the
 printer then ran as root. In every other plugin, the records the daemon keeps about it (its manifest,
 its settings, its saved copies of the printer's files) are now root's too, for the same reason.
