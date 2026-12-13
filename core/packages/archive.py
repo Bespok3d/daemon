@@ -39,6 +39,7 @@ from .partial_package import refuse_unbacked_left_out_files
 from .permission_refusal import refuse_unlisted_permissions
 from .plugin_dir import contained_plugin_dir
 from .print_guard import guard_no_print_during_restart
+from .settings_shape import refuse_malformed_settings
 from .staged_update.staging import dropped_on_refusal, fresh_staged_dir
 from .unpacked_size import refuse_package_that_does_not_fit
 from .unreadable_install import refuse_unreadable_install
@@ -96,6 +97,7 @@ def unpack_package(plugin_root: Path, package_path: Path) -> StagedPackage:
         # Before the print guard, which reads every install section and variant list to find the
         # commands it gates.
         refuse_unreadable_install(plugin_dir.name, manifest)
+        refuse_malformed_settings(plugin_dir.name, manifest)
         guard_no_print_during_restart(manifest)
         members = [name for name in package_zip.namelist() if not is_doc_member(name)]
         _refuse_uncontained_package(

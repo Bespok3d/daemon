@@ -7,10 +7,11 @@ The older-format classes read `$BESPOK3D_KLIPPER/x` as a link into Klipper's con
 the plugin's own settings leave those words alone. A setting the manifest names after a layout
 variable replaces the layout path when the text is expanded, and a setting default nobody checks
 can carry shell text into a command. The values a user types are checked when they arrive; the
-defaults the manifest ships are checked here, against the same rule.
+defaults the manifest ships, and the value the printer fills in for a switch or a dropdown left
+without one, are checked here, against the same rule.
 """
 
-from .user_vars import is_safe_setting_text, setting_as_text
+from .user_vars import is_safe_setting_text, setting_as_text, with_declared_defaults
 
 _LAYOUT_PREFIX = "BESPOK3D"
 
@@ -37,9 +38,14 @@ def _ships_unsafe_default(setting: dict) -> bool:
     return "default" in setting and not is_safe_setting_text(setting_as_text(setting["default"]))
 
 
+def _fills_in_unsafe_value(manifest: dict) -> bool:
+    filled_in = with_declared_defaults(manifest, {}).values()
+    return not all(is_safe_setting_text(value) for value in filled_in)
+
+
 def settings_keep_entries_readable(manifest: dict) -> bool:
     """False when a declared setting could change what an older-format entry points at or runs."""
-    return not any(
+    return not _fills_in_unsafe_value(manifest) and not any(
         _shadows_layout(setting) or _ships_unsafe_default(setting)
         for setting in _declared_settings(manifest)
     )

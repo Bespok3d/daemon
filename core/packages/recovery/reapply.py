@@ -3,11 +3,11 @@
 """OTA per-plugin re-apply: rebuild one installed plugin's effect on the system after an OTA wipe.
 
 `recover_one` is the unit the orchestrator's `recover()` runs per plugin in dependency order: skip
-if a dependency is unsatisfied, fail if a required variable is missing, else re-apply the install
-through the shared install spine (`installer.apply_install_deferred`, the same pipeline a fresh
-install and a batched update run) so recovery cannot drift from install, deferring core-service
-restarts. A plugin that is skipped or whose re-apply fails is deactivated, so the printer stays
-usable.
+if a dependency is unsatisfied, fail if a required setting is missing or the settings list cannot be
+read, else re-apply the install through the shared install spine
+(`installer.apply_install_deferred`, the same pipeline a fresh install and a batched update run) so
+recovery cannot drift from install, deferring core-service restarts. A plugin that is skipped or
+whose re-apply fails is deactivated, so the printer stays usable.
 
 A file another plugin edited at runtime is reported in the result and does NOT stop the re-apply:
 the tree on the printer is the only copy there is, so refusing it would cost the user a working
@@ -34,7 +34,7 @@ from ..left_out import skipped_result
 from ..live_original import inside_a_recovery
 from ..patch_handover import commit_patch_handover
 from ..placement_vars import placement_vars
-from ..required_settings import missing_required_vars
+from ..required_settings import recovery_settings_failure
 from ..settle_originals import settle_before_switch_off
 from ..user_vars import load_user_vars, with_declared_defaults
 
@@ -114,9 +114,10 @@ def _precondition_skip(
     plugin_dir: Path, manifest: dict, full_vars: dict[str, str], services: ServiceLedger,
 ) -> tuple[dict, list[str]] | None:
     """A skip (a dependency another recovered plugin should provide is not satisfied) or a fail (a
-    required setting is missing), each switching the plugin off, or None to proceed with the
-    re-apply. Neither re-applies, so the kept originals are settled first: after a firmware update
-    they are the old firmware's files, and the switch-off writes them back."""
+    required setting is missing, or the settings list cannot be read), each switching the plugin
+    off, or None to proceed with the re-apply. Neither re-applies, so the kept originals are
+    settled first: after a firmware update they are the old firmware's files, and the switch-off
+    writes them back."""
     plugin_id = plugin_dir.name
     missing_deps = services.missing_for(manifest)
     if missing_deps:
@@ -126,15 +127,14 @@ def _precondition_skip(
         # still wired in and stops the printer at every boot. Off, it waits to be installed again.
         deactivate_plugin(plugin_dir, full_vars, reason)
         return skipped_result(plugin_id, reason), []
-    missing_vars = missing_required_vars(manifest, full_vars)
-    if missing_vars:
-        # printer-never-broken: a setting recovery cannot supply leaves the plugin unable to
+    settings_failure = recovery_settings_failure(manifest, full_vars)
+    if settings_failure:
+        # printer-never-broken: settings recovery cannot read or supply leave the plugin unable to
         # finish its config, so it is switched off like every other recover failure instead of
         # staying wired on the printer half applied.
-        reason = settle_before_switch_off(
-            plugin_dir, full_vars,
-            f"missing required variable(s): {', '.join(missing_vars)}; reinstall the plugin")
-        return record_failure(plugin_dir, full_vars, reason, {"missing_vars": missing_vars}, []), []
+        failure_reason, marker = settings_failure
+        reason = settle_before_switch_off(plugin_dir, full_vars, failure_reason)
+        return record_failure(plugin_dir, full_vars, reason, marker, []), []
     return None
 
 

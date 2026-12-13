@@ -99,6 +99,29 @@ def test_a_setting_default_carrying_shell_text_leaves_the_commands_unreadable(
     assert legacy_permissions(PLUGIN_ID, manifest, RUNTIME_USER) is None
 
 
+@pytest.mark.parametrize("field", [
+    {"key": "CAM_PORT", "type": "toggle", "offValue": "8080; reboot"},
+    {"key": "CAM_PORT", "type": "select", "options": ["$(reboot)", "8080"]},
+])
+def test_a_switch_or_dropdown_starting_on_shell_text_leaves_the_commands_unreadable(
+    field: dict,
+) -> None:
+    install = {"start": [f"sh {OWN_DIR}/files/s90cam start $CAM_PORT"]}
+    manifest = {**_manifest(install), "config": [field]}
+
+    assert legacy_permissions(PLUGIN_ID, manifest, RUNTIME_USER) is None
+
+
+def test_a_switch_or_dropdown_starting_on_plain_text_keeps_the_commands_readable() -> None:
+    install = {"start": [f"sh {OWN_DIR}/files/s90cam start $CAM_PORT $CAM_ON"]}
+    manifest = {**_manifest(install), "config": [
+        {"key": "CAM_PORT", "type": "select", "options": ["8080", "8081"]},
+        {"key": "CAM_ON", "type": "toggle"},
+    ]}
+
+    assert legacy_permissions(PLUGIN_ID, manifest, RUNTIME_USER) == {"managed-service"}
+
+
 def test_settings_do_not_matter_to_a_plugin_with_no_older_format_entry() -> None:
     manifest = {
         **_manifest({"place": [{"from": "files/cam.cfg", "to": "klipper-config"}]}),

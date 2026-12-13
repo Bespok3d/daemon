@@ -18,6 +18,7 @@ from .dependencies import installed_conflicts, provided_services, unsatisfied_re
 from .permission_refusal import permission_refusal
 from .placement_refusals import destination_holders, ui_module_refusal
 from .runas_refusal import runas_refusal
+from .settings_shape import malformed_settings_refusal
 from .unreadable_install import unreadable_install_refusal
 
 
@@ -80,6 +81,7 @@ def refused_packages(
             continue
         reason = (
             unreadable_install_refusal(manifest["name"], manifest)
+            or malformed_settings_refusal(manifest["name"], manifest)
             or _conflict_reason(plugin_root, manifest, accepted)
             or _requirement_reason(plugin_root, manifest, specs)
             or permission_refusal(manifest["name"], manifest)

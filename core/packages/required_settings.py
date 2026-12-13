@@ -4,23 +4,16 @@
 the manifest marks required has no value."""
 
 from .errors import MissingSettingError
-from .user_vars import declared_variables, user_setting_fields
-
-
-def _is_required_form_field(field: dict) -> bool:
-    # The app asks only for the fields a user may set, so a field the user cannot set is never
-    # one it can refuse an install over (the app's requiredSettings, config/values.ts).
-    user_can_set = field.get("userEditable") is not False
-    return "key" in field and field.get("required") is True and user_can_set
+from .settings_shape import has_malformed_settings, named_setting_fields, named_variables
 
 
 def _required_setting_names(manifest: dict) -> list[str]:
     """Every setting the manifest marks required, once each. A manifest can mark one in either of
     two places, its `requires.variables` or the `config` fields the app shows as a form, and both
     mean the plugin cannot work without a value."""
-    from_variables = [spec["name"] for spec in declared_variables(manifest) if spec.get("required")]
-    from_setting_fields = [field["key"] for field in user_setting_fields(manifest)
-                           if _is_required_form_field(field)]
+    from_variables = [spec["name"] for spec in named_variables(manifest) if spec.get("required")]
+    from_setting_fields = [field["key"] for field in named_setting_fields(manifest)
+                           if field.get("required") is True]
     return list(dict.fromkeys([*from_variables, *from_setting_fields]))
 
 
@@ -36,3 +29,17 @@ def refuse_missing_settings(manifest: dict, available: dict[str, str]) -> None:
     missing = missing_required_vars(manifest, available)
     if missing:
         raise MissingSettingError(manifest["name"], missing)
+
+
+def recovery_settings_failure(manifest: dict, available: dict[str, str]) -> tuple[str, dict] | None:
+    """Why recovery cannot re-apply this plugin's settings, with the failure marker's contents, or
+    None when every setting can be supplied. Settings the printer cannot read come first: their
+    names are unknown, so whether one is missing cannot even be asked."""
+    if has_malformed_settings(manifest):
+        return ("malformed list of settings; its maker needs to fix the plugin",
+                {"malformed_settings": True})
+    missing = missing_required_vars(manifest, available)
+    if not missing:
+        return None
+    return (f"missing required variable(s): {', '.join(missing)}; reinstall the plugin",
+            {"missing_vars": missing})

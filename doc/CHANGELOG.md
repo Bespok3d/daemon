@@ -7,11 +7,22 @@ the app's install form shows it. Before, an install that sent no value was refus
 after a firmware update switched the plugin off. Only a required setting with no default is still
 asked for.
 
-The printer now refuses a plugin when a setting marked required only on its settings form is
-empty. Before, the printer checked only the plugin's own list of required values, so such a
-setting could be left empty and the plugin installed without it. Now the install, update, settings
-change and recovery refuse it the same way, and the app names the setting to fill in. A plugin
-already installed with such a setting empty is switched off by the next recovery and needs a
+A required switch or dropdown with no default now gets the value the app's form starts it at: off
+for a switch, the first choice for a dropdown. Before, the app filled it but the printer did not, so
+an update that added such a setting, or a recovery, was refused or switched the plugin off.
+
+A plugin with a setting that has no name, or a settings list the printer cannot read, is now refused
+at install with a plain message that its maker needs to fix it. Before, the install failed with an
+unclear error or went ahead with that setting ignored. Already on the printer, a settings change is
+refused the same way, and recovery switches that plugin off and recovers the others, where before it
+could stop the whole recovery. No published plugin is affected.
+
+The printer now refuses a plugin when a setting marked required only on its settings form is empty,
+a setting locked on the form included: the lock applies after install, so the app asks for it at
+install like any other. Before, the printer checked only the plugin's own list of required values,
+so such a setting could be left empty and the plugin installed without it. Now the install, update,
+settings change and recovery refuse it the same way, and the app names the setting to fill in. A
+plugin already installed with such a setting empty is switched off by the next recovery and needs a
 reinstall. No published plugin is affected.
 
 A plugin's service can now say which kind of user it runs as, such as the Klipper user, instead of

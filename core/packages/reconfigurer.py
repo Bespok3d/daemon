@@ -19,6 +19,7 @@ from .plugin_dir import contained_plugin_dir
 from .print_guard import guard_no_print_during_restart
 from .recovery import op_context, restart_phases
 from .required_settings import refuse_missing_settings
+from .settings_shape import refuse_malformed_settings
 from .staged_update.staging import refuse_while_cut_off
 from .start_commands import run_plugin_start_commands
 from .templates import render_templates
@@ -41,6 +42,7 @@ def run_reconfigure(
     if not (plugin_dir / "manifest.json").exists():
         raise ValueError(f"plugin {plugin_id!r} is not installed")
     manifest = manifest_at(plugin_dir)
+    refuse_malformed_settings(plugin_id, manifest)
     guard_no_print_during_restart(manifest)
 
     settings = with_declared_defaults(manifest, user_vars)

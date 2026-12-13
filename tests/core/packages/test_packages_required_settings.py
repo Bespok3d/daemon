@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The required-setting check (core.packages.required_settings): a setting the manifest marks
-required, in `requires.variables` or in a `config` field the user may set, must have a value."""
+required, in `requires.variables` or in a `config` field, must have a value."""
 import pytest
 
 from core import packages
@@ -31,14 +31,14 @@ def test_a_setting_required_only_in_the_settings_list_is_missing_without_a_value
     assert required_settings.missing_required_vars(manifest, settings) == ["PANDA_PWR_HOST"]
 
 
-def test_a_required_setting_the_user_cannot_set_is_not_asked_for() -> None:
-    """The app never asks for a field with `userEditable: false`, so the daemon must not refuse
-    an install over it either."""
+def test_a_required_setting_locked_on_the_form_still_needs_a_value() -> None:
+    """`userEditable: false` locks a field after install, not before: the app asks for it at
+    install like any required field, so the daemon refuses an install that arrives without it."""
     manifest = {"name": "panda-pwr", "config": [
         {"key": "PANDA_PWR_HOST", "type": "text", "required": True, "userEditable": False},
     ]}
 
-    assert required_settings.missing_required_vars(manifest, {}) == []
+    assert required_settings.missing_required_vars(manifest, {}) == ["PANDA_PWR_HOST"]
 
 
 def test_a_setting_required_only_in_the_settings_list_is_filled_from_its_default() -> None:
