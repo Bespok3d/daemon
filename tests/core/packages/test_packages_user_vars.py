@@ -137,13 +137,25 @@ def test_a_variable_default_wins_over_the_same_user_setting_default() -> None:
     assert user_vars.with_declared_defaults(manifest, {}) == {"SPOOLMAN_MODE": "auto"}
 
 
-def test_a_required_setting_placeholder_default_is_not_filled_in() -> None:
+def test_a_required_setting_is_filled_from_its_default() -> None:
+    manifest = {"name": "idle-timeout",
+                "requires": {"variables": [{"name": "IDLE_TIMEOUT_SECONDS", "required": True}]},
+                "config": [{"key": "IDLE_TIMEOUT_SECONDS", "type": "number", "default": "7200"}]}
+
+    settings = user_vars.with_declared_defaults(manifest, {})
+
+    assert settings == {"IDLE_TIMEOUT_SECONDS": "7200"}
+    assert user_vars.missing_required_vars(manifest, settings) == []
+
+
+def test_a_required_setting_with_no_default_is_still_missing() -> None:
     manifest = {"name": "moonraker-notify",
                 "requires": {"variables": [{"name": "APPRISE_URL", "required": True}]},
-                "config": [{"key": "APPRISE_URL", "type": "url",
-                            "default": "ntfy://ntfy.sh/your-topic"}]}
+                "config": [{"key": "APPRISE_URL", "type": "url"}]}
 
-    assert user_vars.with_declared_defaults(manifest, {}) == {}
+    settings = user_vars.with_declared_defaults(manifest, {})
+
+    assert user_vars.missing_required_vars(manifest, settings) == ["APPRISE_URL"]
 
 
 def test_a_config_field_without_a_key_is_ignored() -> None:

@@ -47,6 +47,22 @@ def test_missing_required_variable_switches_the_plugin_off(tmp_path: Path) -> No
     assert (plugin_dir / DEACTIVATED_MARKER).exists()
 
 
+def test_a_required_setting_with_a_default_is_recovered_from_that_default(tmp_path: Path) -> None:
+    """A required setting nobody saved still has its manifest default, so recovery re-applies the
+    plugin with it instead of switching the plugin off."""
+    manifest = _plugin(tmp_path, "idle-timeout", {
+        "version": "0.1.0", "install": BARE_INSTALL,
+        "requires": {"variables": [{"name": "IDLE_TIMEOUT_SECONDS", "required": True}]},
+        "config": [{"key": "IDLE_TIMEOUT_SECONDS", "type": "number", "default": "7200"}],
+    })
+    plugin_dir = tmp_path / "idle-timeout"
+
+    result, _deferred = reapply.recover_one(plugin_dir, manifest, ServiceLedger(set(), set()), {})
+
+    assert result["ok"] is True, result["reason"]
+    assert not (plugin_dir / DEACTIVATED_MARKER).exists()
+
+
 def test_run_recovery_skips_a_dependent_when_its_provider_fails(
         tmp_path: Path, monkeypatch: MP) -> None:
     """A provider that fails its own re-apply must not let the sweep recover its dependent too."""

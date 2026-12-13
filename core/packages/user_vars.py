@@ -101,17 +101,12 @@ def _user_setting_fields(manifest: dict) -> list[dict]:
     return cast(list[dict], manifest.get("config") or [])
 
 
-def _required_names(manifest: dict) -> set[str]:
-    return {spec["name"] for spec in declared_variables(manifest) if spec.get("required")}
-
-
 def _user_setting_defaults(manifest: dict) -> dict[str, str]:
-    # A required setting's default is only a form placeholder (e.g. "your-topic"); filling it in
-    # would install against a dummy value instead of refusing the missing setting.
-    required = _required_names(manifest)
+    # A required setting's default counts like any other: the app's form starts from it, so an op
+    # with no form gets the same value. Only a required setting with no default is refused.
     return {field["key"]: setting_as_text(field["default"])
             for field in _user_setting_fields(manifest)
-            if "key" in field and "default" in field and field["key"] not in required}
+            if "key" in field and "default" in field}
 
 
 def with_declared_defaults(manifest: dict, supplied: dict[str, str]) -> dict[str, str]:

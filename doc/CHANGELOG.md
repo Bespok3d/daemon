@@ -2,6 +2,11 @@
 
 ## 0.16.0
 
+A required setting that has a default now gets that default when nobody sends a value, the same as
+the app's install form shows it. Before, an install that sent no value was refused, and a recovery
+after a firmware update switched the plugin off. Only a required setting with no default is still
+asked for.
+
 A plugin's service can now say which kind of user it runs as, such as the Klipper user, instead of
 always running as root. The printer's adapter decides which real user that is. If the printer cannot
 run the service as asked, the install is refused before anything is written, and the message says an
