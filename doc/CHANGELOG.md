@@ -149,6 +149,13 @@ A plugin's startup scripts now belong to root, and the plugin itself can no long
 it cannot change what the printer runs at boot. This holds after every install, update, settings
 change, file restore and recovery after a firmware update.
 
+When you remove a plugin you can now ask for its data to be erased too, such as an account link or
+saved settings. Only the data that plugin keeps for itself goes: data another plugin also uses
+stays, and so does the data of plugins removed along with it. Without the option the data stays,
+so a reinstall picks up where it left off.
+
+A plugin's data can now be downloaded as one archive, for a backup before it is erased.
+
 ## 0.15.0
 
 The printer now tells the app the fingerprint of each installed plugin's package, so a plugin

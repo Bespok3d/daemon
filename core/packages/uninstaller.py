@@ -26,6 +26,7 @@ from .lost_manifest_restore import restore_originals_without_manifest
 from .manifest import readable_manifest
 from .patch_reversion import revert_patched_files
 from .placement import remove_plugin_symlinks
+from .plugin_data import erase_data_folders, own_data_folders
 from .plugin_dir import contained_plugin_dir
 from .plugin_venv import remove_plugin_venv
 from .print_guard import guard_no_print_for_removal
@@ -116,8 +117,9 @@ def remove_all_plugins(plugin_root: Path, vars: dict[str, str]) -> list[str]:
     return restart_commands
 
 
-def run_uninstall(plugin_root: Path, plugin_id: str, vars: dict[str, str], cascade: bool = False) -> list[str]:  # noqa: E501
+def run_uninstall(plugin_root: Path, plugin_id: str, vars: dict[str, str], cascade: bool = False, erase_data: bool = False) -> list[str]:  # noqa: E501
     """Remove a plugin. Refuses if installed dependents need it, unless cascade removes them too.
+    With `erase_data` the target's own data folders go too; its dependents keep theirs.
 
     Returns the ids removed, dependents first, target last.
 
@@ -137,8 +139,10 @@ def run_uninstall(plugin_root: Path, plugin_id: str, vars: dict[str, str], casca
     refuse_removal_while_cut_off(plugin_root, closure)
     guard_no_print_for_removal(plugin_root, closure)
     restart_commands = removal_restart_commands(plugin_root, closure, vars)
+    data_folders = own_data_folders(plugin_root, plugin_id, vars) if erase_data else []
     removed: list[str] = []
     remove_with_dependents(plugin_root, plugin_id, vars, removed)
     if restart_commands:
         restart_services(plugin_root, restart_commands, vars, OperationContext(OperationKind.UNINSTALL, plugin_id))  # noqa: E501
+    erase_data_folders(data_folders)
     return removed

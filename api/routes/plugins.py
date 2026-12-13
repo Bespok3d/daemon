@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Single-plugin commands that answer the caller directly: reconfigure, deactivate, uninstall,
-and the config read.
+the config read, and the backup of the plugin's own data.
 
 These act on ONE plugin and live under `/plugins/`. Install is next door in `plugin_install.py`,
 because it streams its progress while it works; the pack commands (recover, update-batch) live
@@ -9,7 +9,7 @@ under `/packages/` in `packages.py`.
 """
 import asyncio
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 
 from core import jinni_client, packages
 
@@ -70,9 +70,11 @@ async def plugin_config(plugin_id: str) -> PluginConfigResponse:
     response_model=UninstallResponse,
     summary="Uninstall one plugin",
 )
-async def uninstall_plugin(plugin_id: str, cascade: bool = False) -> UninstallResponse:
+async def uninstall_plugin(
+    plugin_id: str, cascade: bool = False, erase_data: bool = False,
+) -> UninstallResponse:
     try:
-        removed = await asyncio.to_thread(packages.uninstall, plugin_id, jinni_client.paths(), cascade)  # noqa: E501
+        removed = await asyncio.to_thread(packages.uninstall, plugin_id, jinni_client.paths(), cascade, erase_data)  # noqa: E501
     except packages.DependentsError as exc:
         detail = {"error": "dependents", "plugin_id": exc.plugin_id, "dependents": exc.dependents}
         raise HTTPException(status_code=409, detail=detail) from exc
@@ -101,3 +103,28 @@ async def deactivate_plugin(plugin_id: str, cascade: bool = False) -> PluginDeac
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return PluginDeactivateResponse(ok=True, deactivated=deactivated)
+
+
+@router.get(
+    "/plugins/{plugin_id}/data-archive",
+    response_class=Response,
+    responses={200: {"content": {"application/gzip": {}}}},
+    summary="One plugin's own data folders as a gzipped tar, for the user's backup",
+)
+async def plugin_data_archive(plugin_id: str) -> Response:
+    try:
+        archive = await asyncio.to_thread(_packed_plugin_data, plugin_id)
+    except packages.IntegrityError as exc:
+        raise HTTPException(status_code=409, detail=refusal_detail(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail={"error": "not-installed", "plugin_id": plugin_id}) from exc  # noqa: E501
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if archive is None:
+        raise HTTPException(status_code=404, detail={"error": "no-data", "plugin_id": plugin_id})
+    return Response(content=archive, media_type="application/gzip")
+
+
+def _packed_plugin_data(plugin_id: str) -> bytes | None:
+    data_folders = packages.own_data_folders(packages.PLUGIN_ROOT, plugin_id, jinni_client.paths())
+    return packages.pack_data_folders(data_folders)

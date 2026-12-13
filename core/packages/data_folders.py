@@ -29,14 +29,18 @@ SERVICE_FOLDERS_LABEL = "data folders to the users their services run as"
 
 def shared_data_folders(manifest: dict, vars: dict[str, str]) -> list[Path]:
     """The data folders no single non-root service of the plugin owns."""
-    data_folders = _data_folders(manifest.get("install", {}), vars)
+    data_folders = declared_data_folders(manifest, vars)
     owned_folders = _service_owned_folders(manifest, vars, data_folders)
     return [folder for folder in data_folders if folder not in owned_folders]
 
 
+def declared_data_folders(manifest: dict, vars: dict[str, str]) -> list[Path]:
+    return _data_folders(manifest.get("install", {}), vars)
+
+
 def give_service_folders(manifest: dict, vars: dict[str, str]) -> list[dict]:
     try:
-        data_folders = _data_folders(manifest.get("install", {}), vars)
+        data_folders = declared_data_folders(manifest, vars)
         owned_folders = _service_owned_folders(manifest, vars, data_folders)
         if not owned_folders:
             return []

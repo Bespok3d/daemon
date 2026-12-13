@@ -52,6 +52,7 @@ from .manifest_warnings import (  # noqa: F401  re-export for api.routes
     collecting_torn_plugins,
     torn_plugin_warnings,
 )
+from .plugin_data import own_data_folders, pack_data_folders  # noqa: F401  re-export for api.routes
 from .plugin_dir import contained_plugin_dir  # noqa: F401  re-export for api.routes
 from .print_guard import guard_no_print  # noqa: F401  re-export for api.routes
 from .reconfigurer import run_reconfigure
@@ -134,8 +135,8 @@ def repair_setup(vars: dict[str, str], selfcheck: Selfcheck) -> list[dict]:
     return run_setup_repair(DATA_ROOT, PLUGIN_ROOT, vars, selfcheck)
 
 
-def uninstall(plugin_id: str, vars: dict[str, str], cascade: bool = False) -> list[str]:
-    return run_uninstall(PLUGIN_ROOT, plugin_id, vars, cascade)
+def uninstall(plugin_id: str, vars: dict[str, str], cascade: bool = False, erase_data: bool = False) -> list[str]:  # noqa: E501
+    return run_uninstall(PLUGIN_ROOT, plugin_id, vars, cascade, erase_data)
 
 
 def deactivate(plugin_id: str, vars: dict[str, str], cascade: bool = False) -> list[str]:

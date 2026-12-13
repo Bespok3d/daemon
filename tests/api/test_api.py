@@ -740,7 +740,8 @@ async def test_install_batch_route_reports_a_plugin_left_out_alongside_the_ones_
 async def test_uninstall_route_returns_ok(
     client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def fake_uninstall(_plugin_id: str, _vars: dict[str, str], cascade: bool = False) -> list[str]:
+    def fake_uninstall(_plugin_id: str, _vars: dict[str, str], cascade: bool = False,
+                       erase_data: bool = False) -> list[str]:
         return ["my-plugin"]
 
     monkeypatch.setattr(jinni_client.dispatch, "get_jinni", _MockAdapter)
