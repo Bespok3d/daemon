@@ -80,6 +80,8 @@ responses and feed frames for the English sentence alone, and it never shows the
 | A setting the manifest marks required (any `required` value JavaScript reads as true, `"true"` as text included, bespok3d-contract's `is_required_setting`, in `requires.variables`, or in a `config` field, one locked with `userEditable: false` included, since the lock applies only after install) arrived with no value and has no default (a switch or a dropdown has one even when the manifest declares none: its off value, or its first option, the value the app's form starts it at, also when its default is null or not plain text, a number or a switch state; any other setting with no default starts empty, as on the app's form; a number is written as the app writes it; all of it bespok3d-contract's `starting_setting_text` and `setting_as_text`, the rule the app uses too) (a single op answers 409 `missing_setting` with the names; a batch row's reason is `missing_setting: ` then the names as a JSON list, both spelled by bespok3d-contract) | `MissingSettingError` | `required_settings.py` | after extraction |
 | A person asks to uninstall or deactivate a plugin other installed plugins depend on | `DependentsError` | `uninstaller.py`, `deactivator.py`, `batch_uninstaller.py` | on request |
 
+A plugin that needs a capability only a newer daemon has (for example a new `runas` class) is published on Staging. It moves to Live when the daemon release that adds the capability goes Live.
+
 The size check is **free space on the printer's own disk minus a 32 MB reserve**
 (`FREE_SPACE_RESERVE_BYTES`), measured against the sizes the zip declares for its members. It is not a
 fixed number of megabytes, so the same package can fit one printer and be refused by another.
