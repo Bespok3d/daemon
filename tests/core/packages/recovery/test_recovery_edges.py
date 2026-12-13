@@ -3,10 +3,10 @@
 """Uncovered refuse/survive edges for OTA recovery (reapply.py + run.py).
 
 Every case here is a printer state the happy-path suite never puts recovery through: a required
-setting recovery cannot supply, a provider that fails mid-sweep, a mutual dependency cycle, and an
-install set with nothing left to recover. The governing invariant is the same in every one: a plugin
-recovery cannot restore is switched off loudly with its files kept, and one plugin's trouble never
-stops the rest of the sweep.
+setting with no saved value and no default, a provider that fails mid-sweep, a mutual dependency
+cycle, and an install set with nothing left to recover. The governing invariant is the same in
+every one: a plugin recovery cannot restore is switched off loudly with its files kept, and one
+plugin's trouble never stops the rest of the sweep.
 """
 import json
 from pathlib import Path

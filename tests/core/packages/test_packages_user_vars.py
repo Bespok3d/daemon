@@ -148,6 +148,17 @@ def test_a_required_setting_is_filled_from_its_default() -> None:
     assert user_vars.missing_required_vars(manifest, settings) == []
 
 
+def test_a_required_setting_cleared_by_the_client_is_still_missing() -> None:
+    """A sent empty value wins over the default, so a cleared required setting is refused."""
+    manifest = {"name": "idle-timeout",
+                "requires": {"variables": [{"name": "IDLE_TIMEOUT_SECONDS", "required": True}]},
+                "config": [{"key": "IDLE_TIMEOUT_SECONDS", "type": "number", "default": "7200"}]}
+
+    settings = user_vars.with_declared_defaults(manifest, {"IDLE_TIMEOUT_SECONDS": ""})
+
+    assert user_vars.missing_required_vars(manifest, settings) == ["IDLE_TIMEOUT_SECONDS"]
+
+
 def test_a_required_setting_with_no_default_is_still_missing() -> None:
     manifest = {"name": "moonraker-notify",
                 "requires": {"variables": [{"name": "APPRISE_URL", "required": True}]},
