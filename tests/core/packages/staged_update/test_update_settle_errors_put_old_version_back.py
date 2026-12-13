@@ -13,6 +13,7 @@ import pytest
 
 from core import packages
 from core.packages.staged_update import rollback, update_outcome
+from core.results import item, phase
 from tests.core.packages.fake_service_plugin import (
     PLUGIN_ID,
     Printer,
@@ -30,6 +31,10 @@ def _raises(*_: object) -> None:
 
 def _phase_oks(log: list[dict], phase_id: str) -> list[bool]:
     return [logged["ok"] for logged in log if logged["id"] == phase_id]
+
+
+def _services_did_not_come_back(*_: object) -> list[dict]:
+    return [phase("restart", "Restart services", [item("klipper is ready", ok=False)])]
 
 
 def test_an_update_whose_settling_raises_puts_the_installed_version_back(
@@ -80,8 +85,21 @@ def test_a_put_back_version_whose_restart_raises_is_reported_not_raised(
     log = install_version(printer, tmp_path, worker_manifest("0.2.0", ["a.cfg"]))
 
     assert _phase_oks(log, "rollback") == [True]
-    assert _phase_oks(log, "restart")[-1] is False
+    assert _phase_oks(log, "restart-installed") == [False]
     assert installed_version(printer) == "0.1.0"
+
+
+def test_a_put_back_version_whose_services_do_not_come_back_is_reported_as_its_own_restart(
+    printer: Printer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    install_version(printer, tmp_path, worker_manifest("0.1.0", ["a.cfg"]))
+    links_refused_once(monkeypatch)
+    monkeypatch.setattr(update_outcome, "restart_phases", _services_did_not_come_back)
+
+    log = install_version(printer, tmp_path, worker_manifest("0.2.0", ["a.cfg"]))
+
+    assert _phase_oks(log, "restart-installed") == [False]
+    assert _phase_oks(log, "restart") == []
 
 
 def test_a_batch_update_whose_replaced_version_cannot_be_dropped_puts_it_back(

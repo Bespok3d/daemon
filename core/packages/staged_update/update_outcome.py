@@ -22,6 +22,12 @@ from .staging import keep_new_version
 
 _log = logging.getLogger(__name__)
 
+# The put-back version's restart has its own phase, so the app names it apart from the services
+# restart of the version that just failed.
+_PUT_BACK_RESTART_ID = "restart-installed"
+_PUT_BACK_RESTART_LABEL = "Restart the installed version"
+_SERVICES_RESTART_ID = "restart"
+
 
 def finalized(plugin_dir: Path, vars: dict[str, str], log: list[dict]) -> list[dict]:
     """The log once `finalize_install_outcome` has settled it, with one more failed phase when
@@ -78,11 +84,18 @@ def restarted_put_back(plugin_root: Path, plugin_dir: Path, deferred: list[str],
         return []
     put_back_manifest = readable_manifest(plugin_dir) or {}
     try:
-        return restart_phases(plugin_root, deferred, vars,
-                              op_context(OperationKind.INSTALL, put_back_manifest))
+        restarted = restart_phases(plugin_root, deferred, vars,
+                                   op_context(OperationKind.INSTALL, put_back_manifest))
     except Exception as failed:  # noqa: BLE001 - the version is back; only its restart failed
         _log.exception("could not restart the put-back version of %s", plugin_dir.name)
-        return [_failed_phase("restart", "Restart the installed version", failed)]
+        return [_failed_phase(_PUT_BACK_RESTART_ID, _PUT_BACK_RESTART_LABEL, failed)]
+    return [_as_put_back_restart(restart_phase) for restart_phase in restarted]
+
+
+def _as_put_back_restart(restart_phase: dict) -> dict:
+    if restart_phase["id"] != _SERVICES_RESTART_ID:
+        return restart_phase
+    return {**restart_phase, "id": _PUT_BACK_RESTART_ID, "label": _PUT_BACK_RESTART_LABEL}
 
 
 def _failed_phase(phase_id: str, label: str, failed: Exception) -> dict:

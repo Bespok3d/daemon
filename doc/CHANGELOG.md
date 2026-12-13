@@ -2,6 +2,9 @@
 
 ## 0.16.0
 
+When an update fails and the installed version is put back, restarting that version now shows as
+its own step, in the app's language, instead of as a second "Restart services" step.
+
 A required setting that has a default now gets that default when nobody sends a value, the same as
 the app's install form shows it. Before, an install that sent no value was refused, and a recovery
 after a firmware update switched the plugin off. Only a required setting with no default is still
