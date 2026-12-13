@@ -35,7 +35,7 @@ from .staged_update.staging import dropped_on_refusal
 from .staged_update.update_outcome import finalized, kept_or_undone, restarted_put_back
 from .start_commands import run_plugin_start_commands
 from .templates import render_templates
-from .user_vars import persist_user_vars, with_declared_defaults
+from .untouched_blanks import PluginSettings, applied_settings, persist_settings
 
 PhaseListener = Callable[[dict], None]
 
@@ -115,8 +115,8 @@ def run_install(
     manifest = staged.manifest
     plugin_id: str = manifest["name"]
     with dropped_on_refusal(staged.staged_dir):
-        settings = with_declared_defaults(manifest, user_vars or {})
-        full_vars = placement_vars(vars, settings, plugin_id)
+        settings = applied_settings(staged, user_vars or {})
+        full_vars = placement_vars(vars, settings.values, plugin_id)
         refuse_staged(plugin_root, staged, full_vars)
         retired = put_in_place(staged, vars, full_vars)
 
@@ -133,12 +133,12 @@ def run_install(
     return plugin_id, [*log, *(_emit(undone, notify) for undone in [*put_back, *restarted])]
 
 
-def _applied_after_swap(plugin_root: Path, staged: StagedPackage, settings: dict[str, str],
+def _applied_after_swap(plugin_root: Path, staged: StagedPackage, settings: PluginSettings,
                         full_vars: dict[str, str], notify: PhaseListener) -> list[dict]:
     """The install's phases, where an error is one more failed phase: past the swap a raise would
     leave the new version half applied, while a failed phase is switched off and undone."""
     try:
-        persist_user_vars(staged.plugin_dir, settings)
+        persist_settings(staged.plugin_dir, settings)
         return _install_apply_phases(plugin_root, staged.plugin_dir, staged.manifest, full_vars,
                                      notify)
     except Exception as failed:  # noqa: BLE001 - every error past the swap is undone, not raised

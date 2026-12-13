@@ -136,7 +136,8 @@ def with_declared_defaults(manifest: dict, supplied: dict[str, str]) -> dict[str
     without it (recover, update), and an app that read an older catalog entry never sends it.
 
     A name the client DID send keeps the value it sent, empty string included: clearing a field is
-    the user saying something, not the user saying nothing."""
+    the user saying something, not the user saying nothing. An install, update or reconfigure first
+    drops an empty value nobody chose, so a newer version's default fills it (untouched_blanks)."""
     setting_defaults = _user_setting_defaults(manifest)
     variable_defaults = _variable_defaults(manifest, setting_defaults)
     return {**setting_defaults, **variable_defaults, **supplied}

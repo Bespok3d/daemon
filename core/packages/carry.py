@@ -24,6 +24,7 @@ import stat
 from pathlib import Path
 
 from .baseline import STOCK_COPIES_DIR
+from .blank_record import UNTOUCHED_BLANKS_FILE
 from .manifest import readable_manifest
 from .members import declared_paths
 from .user_vars import USER_VARS_FILE
@@ -31,7 +32,7 @@ from .version_files import files_of_version
 from .wiring_record import LINK_BACKUPS_DIR, WIRING_RECORD
 
 COMPILED_CACHE_DIR = "__pycache__"
-_REWRITTEN_FILES = frozenset({USER_VARS_FILE, WIRING_RECORD})
+_REWRITTEN_FILES = frozenset({USER_VARS_FILE, UNTOUCHED_BLANKS_FILE, WIRING_RECORD})
 _REWRITTEN_FOLDERS = frozenset({STOCK_COPIES_DIR, LINK_BACKUPS_DIR})
 
 

@@ -81,6 +81,24 @@ fixed number of megabytes, so the same package can fit one printer and be refuse
 dependents instead of refusing, because a printer that has already broken must end up usable rather
 than blocked on a dependency graph.
 
+## The settings an update applies
+
+An update applies the settings the app sends, with the new version's default for each one it does
+not send (`with_declared_defaults()` in `core/packages/user_vars.py`). One empty value gives way: an
+empty value nobody chose, the one the app's form and the daemon write by themselves for a setting
+that starts empty. A newer version that declares a default for that setting fills the default in
+(`core/packages/untouched_blanks.py`). An empty value the user chose, by clearing a typed value or
+a default, stays, as does any typed value.
+
+The saved settings alone cannot tell the two blanks apart, so every install, update and reconfigure
+writes `untouched_blanks.json` beside `user_vars.json`: the names of the settings saved empty that
+nobody chose (`core/packages/blank_record.py`). A sent empty value is nobody's choice when that
+record names it, or, for a setting not saved before, when the version applied starts it empty.
+Settings saved before the record existed take a blank as nobody's choice where the installed
+version starts that setting empty; an installed manifest that cannot be read leaves every blank to
+the user. The record is a daemon record like the settings: root's, and copied, not linked, into an
+update's staged copy, so a failed update puts it back as it was.
+
 ## What a refused update does not touch
 
 **A package is never unpacked over the installed version.** It is unpacked into a staging folder

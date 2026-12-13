@@ -2,6 +2,12 @@
 
 ## 0.16.0
 
+A setting left empty because it came empty now takes the default a later version of its plugin
+brings. Before, the empty value kept winning over the new default. A setting the user emptied or
+typed stays as the user left it. A setting left empty before this version, on a plugin already
+updated to a version with a default, cannot be told apart from one the user emptied, so it stays
+empty.
+
 When an update fails and the installed version is put back, restarting that version now shows as
 its own step, in the app's language, instead of as a second "Restart services" step.
 

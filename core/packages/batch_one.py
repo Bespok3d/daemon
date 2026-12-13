@@ -22,7 +22,7 @@ from .required_settings import refuse_missing_settings
 from .staged_update.staged_install import put_in_place
 from .staged_update.staging import dropped_on_refusal
 from .staged_update.update_outcome import finalized, kept_or_undone
-from .user_vars import persist_user_vars, with_declared_defaults
+from .untouched_blanks import PluginSettings, applied_settings, persist_settings
 
 
 def _refused_while_staged(staged: StagedPackage, full_vars: dict[str, str]) -> str | None:
@@ -63,8 +63,8 @@ def apply_one(
     still completes."""
     staged = unpack_package(plugin_root, package_path)
     plugin_id, plugin_dir = staged.manifest["name"], staged.plugin_dir
-    settings = with_declared_defaults(staged.manifest, user_vars)
-    full_vars = placement_vars(base_vars, settings, plugin_id)
+    settings = applied_settings(staged, user_vars)
+    full_vars = placement_vars(base_vars, settings.values, plugin_id)
     extract = phase("extract", "Unpack", [item(f"Extracted {staged.file_count} files", ok=True)])
     notify(extract)
     retired = _swapped_in(staged, base_vars, full_vars)
@@ -95,14 +95,14 @@ def _swapped_in(
 def _applied_phases(
     plugin_root: Path,
     staged: StagedPackage,
-    settings: dict[str, str],
+    settings: PluginSettings,
     full_vars: dict[str, str],
     notify: PhaseListener,
 ) -> tuple[list[dict], list[str]] | str:
     """The install phases and their deferred restarts, or why the apply raised. A raised apply is
     switched off here, so nothing of it stays wired before it is put back or taken off."""
     try:
-        persist_user_vars(staged.plugin_dir, settings)
+        persist_settings(staged.plugin_dir, settings)
         return apply_install_deferred(
             plugin_root, staged.plugin_dir, staged.manifest, full_vars, notify,
         )

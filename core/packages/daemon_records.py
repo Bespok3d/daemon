@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 
 from .baseline import STOCK_COPIES_DIR
+from .blank_record import UNTOUCHED_BLANKS_FILE
 from .owned_tree import chown_tree, root_owner
 from .root_only import seal_root_only
 from .signatures import SIGNATURE_MEMBER
@@ -21,7 +22,7 @@ from .user_vars import USER_VARS_FILE
 from .wiring_record import LINK_BACKUPS_DIR, WIRING_RECORD
 
 RECORD_FILES = (
-    "manifest.json", SIGNATURE_MEMBER, USER_VARS_FILE, WIRING_RECORD,
+    "manifest.json", SIGNATURE_MEMBER, USER_VARS_FILE, UNTOUCHED_BLANKS_FILE, WIRING_RECORD,
     DEACTIVATED_MARKER, RECOVERY_FAILURE_MARKER,
 )
 RECORD_FOLDERS = (STOCK_COPIES_DIR, LINK_BACKUPS_DIR)

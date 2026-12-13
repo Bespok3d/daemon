@@ -23,7 +23,7 @@ from .settings_shape import refuse_malformed_settings
 from .staged_update.staging import refuse_while_cut_off
 from .start_commands import run_plugin_start_commands
 from .templates import render_templates
-from .user_vars import persist_user_vars, with_declared_defaults
+from .untouched_blanks import persist_settings, reconfigured_settings
 
 
 def run_reconfigure(
@@ -45,11 +45,11 @@ def run_reconfigure(
     refuse_malformed_settings(plugin_id, manifest)
     guard_no_print_during_restart(manifest)
 
-    settings = with_declared_defaults(manifest, user_vars)
-    full_vars = placement_vars(vars, settings, plugin_id)
+    settings = reconfigured_settings(plugin_dir, manifest, user_vars)
+    full_vars = placement_vars(vars, settings.values, plugin_id)
     refuse_missing_settings(manifest, full_vars)
     install_spec = normalize_install(manifest.get("install", {}), jinni_client.variant_facts())
-    persist_user_vars(plugin_dir, settings)
+    persist_settings(plugin_dir, settings)
     rendered = render_templates(install_spec.get("templates", []), plugin_dir, full_vars)
     owned = fix_ownership(plugin_dir, manifest, full_vars)
     start_phase, deferred = run_plugin_start_commands(install_spec.get("start", []), full_vars)
