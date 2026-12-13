@@ -87,6 +87,21 @@ def test_root_runs_the_files_of_a_plugin_a_setting_links_into_a_system_folder() 
     assert not root_runs_plugin_files(manifest, {"RULES_FOLDER": "/home/lava/rules"}, set())
 
 
+@pytest.mark.parametrize("runas", ["klipper", "default"])
+def test_a_klipper_user_service_is_root_s_only_where_the_klipper_user_is_root(runas: str) -> None:
+    manifest = {"install": {"service": [{**KLIPPER_SERVICE, "runas": runas}]}}
+
+    assert not root_runs_plugin_files(manifest, {**U1_LAYOUT, "RUNTIME_USER": "lava"}, set())
+    assert root_runs_plugin_files(manifest, {**U1_LAYOUT, "RUNTIME_USER": "root"}, set())
+
+
+def test_a_setting_cannot_make_the_klipper_user_root() -> None:
+    manifest = {"install": KLIPPER_ONLY}
+    layout = {**U1_LAYOUT, "RUNTIME_USER": "root"}
+
+    assert root_runs_plugin_files(manifest, layout, set(), {"RUNTIME_USER": "lava"})
+
+
 def test_a_setting_named_like_the_bespok3d_folder_does_not_hide_a_system_folder() -> None:
     manifest = _linking_to("/usr/bin/tool")
 

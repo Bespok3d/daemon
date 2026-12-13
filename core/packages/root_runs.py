@@ -11,6 +11,9 @@ left unfilled could land anywhere, so it counts as root's. Every link the printe
 for the plugin is judged too, so a link an earlier setting aimed at a system folder still counts
 after a reconfigure. The plugin's own boot script registrations are left out of that record: their
 scripts are root's already.
+The shared rule counts a `klipper` or `default` service as root's because the store cannot tell
+which printer a plugin lands on; the printer knows, and counts one only when its Klipper user
+(`$RUNTIME_USER`) is root.
 """
 
 import posixpath
@@ -18,12 +21,16 @@ from pathlib import Path
 
 from bespok3d_contract import root_runs_plugin_files as root_runs_unlinked_manifest
 from bespok3d_contract.root_runs import LAYOUT_NAME_SIGN, LAYOUT_ROOT_NAME, is_read_by_root
+from bespok3d_contract.runas import MAYBE_ROOT_RUNAS_CLASSES
 
 from ..results import item
+from .runas_refusal import runs_as_root
 from .user_vars import expand, load_user_vars, with_declared_defaults, with_layout_winning
 from .wiring_record import recorded_links
 
 BESPOK3D_LAYOUT_KEY = LAYOUT_ROOT_NAME.removeprefix(LAYOUT_NAME_SIGN)
+RUNTIME_USER_LAYOUT_KEY = "RUNTIME_USER"
+ROOT_USER = "root"
 
 
 def root_runs_installed_plugin(
@@ -56,11 +63,24 @@ def root_runs_plugin_files(
     filled_in = with_layout_winning(layout, settings or {})
     link_targets = [expand(str(link.get("to", "")), filled_in)
                     for link in _records_in(raw_install.get("symlinks", []))]
-    unlinked_manifest = {**manifest, "install": {**raw_install, "symlinks": []}}
+    unlinked_manifest = {**manifest, "install": {**raw_install, "symlinks": [], "service": []}}
     bespok3d_folder = layout.get(BESPOK3D_LAYOUT_KEY, LAYOUT_NAME_SIGN)
     bespok3d_root = _path_segments(posixpath.normpath(bespok3d_folder))
-    return root_runs_unlinked_manifest(unlinked_manifest) or any(
-        _lands_where_root_reads(target, bespok3d_root) for target in (*link_targets, *wired_links)
+    services = _records_in(raw_install.get("service", []))
+    return (
+        _has_root_service(services, layout)
+        or root_runs_unlinked_manifest(unlinked_manifest)
+        or any(_lands_where_root_reads(target, bespok3d_root)
+               for target in (*link_targets, *wired_links))
+    )
+
+
+def _has_root_service(services: list[dict], layout: dict[str, str]) -> bool:
+    klipper_user_is_root = layout.get(RUNTIME_USER_LAYOUT_KEY) == ROOT_USER
+    return any(
+        runs_as_root(service.get("runas"))
+        or (klipper_user_is_root and service.get("runas") in MAYBE_ROOT_RUNAS_CLASSES)
+        for service in services
     )
 
 
