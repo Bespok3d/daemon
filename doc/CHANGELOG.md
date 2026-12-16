@@ -2,6 +2,11 @@
 
 ## 0.16.0
 
+A daemon started at enrollment or at the recovery after a firmware update no longer keeps the
+printer screen's Moonraker connection open. Before, it could hold that connection until the next
+reboot, and after a screen restart Moonraker kept queueing messages for it until it ran out of
+memory.
+
 An update that leaves out a config template the printer already holds now works. Before, it
 failed with "the template is not a plain file of the plugin" and the installed version was
 put back. This hit every plugin with a template, such as Camera HW Accel, the Bambu and

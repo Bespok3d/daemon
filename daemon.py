@@ -15,6 +15,7 @@ from uvicorn.config import LOGGING_CONFIG
 
 from api import app
 from core.data_root import DATA_ROOT
+from core.inherited_files import close_inherited_files
 from core.log_redaction import TokenRedactionFilter
 
 DEFAULT_HOST = "0.0.0.0"
@@ -60,6 +61,7 @@ def log_config() -> dict[str, Any]:
 
 
 def main() -> None:
+    close_inherited_files()
     uvicorn.run(
         app,
         host=DEFAULT_HOST,
