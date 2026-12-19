@@ -43,7 +43,7 @@ jobs:
       - name: Daemon gate
         run: bash scripts/check.sh
       - id: release
-        uses: Bespok3d/b3-builder@33d47fb3ea1ecfdec26df77d0fc8c3a0db962692 # v0.1.1
+        uses: Bespok3d/b3-builder@3109bfa4dbded003ec4f7bb47846df6125f0027d # v0.2.0
         with:
           managed-release: 'true'
           manifest-path: manifest.json
