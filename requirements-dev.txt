@@ -1,6 +1,6 @@
 # What the daemon's gate needs beyond the shared lint and test tools. Those (pytest, ruff, mypy and
 # their helpers) come from python-tools.txt in the @bespok3d/tooling npm package, the one list every
 # Python gate installs; scripts/check.sh installs it next to this file. Every version is exact.
-mutmut==2.5.1
+mutmut==3.10.0
 pyyaml==6.0.4
 types-PyYAML==6.0.12.20261206
